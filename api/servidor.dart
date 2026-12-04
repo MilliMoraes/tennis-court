@@ -1,219 +1,603 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-
+import 'dart:math';
 import 'package:postgres/postgres.dart';
 
+final env = Platform.environment;
+final rng = Random.secure();
+String token() => base64UrlEncode(
+  List<int>.generate(32, (_) => rng.nextInt(256)),
+).replaceAll('=', '');
+String str(dynamic v) => v?.toString() ?? '';
+String requiredText(dynamic v, String field, [int max = 150]) {
+  if (v is! String || v.trim().isEmpty || v.trim().length > max)
+    throw ApiError(400, 'Informe $field corretamente.');
+  return v.trim();
+}
+
+int idOf(dynamic v) {
+  final id = int.tryParse(str(v));
+  if (id == null || id <= 0) throw ApiError(400, 'Identificador inválido.');
+  return id;
+}
+
+String phone(dynamic v) {
+  var p = str(v).replaceAll(RegExp(r'[^0-9]'), '');
+  if ((p.length == 12 || p.length == 13) && p.startsWith('55'))
+    p = p.substring(2);
+  if (p.length != 10 && p.length != 11)
+    throw ApiError(400, 'Informe um telefone brasileiro com DDD.');
+  return p;
+}
+
+String day(dynamic v) {
+  final s = str(v);
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s))
+    throw ApiError(400, 'Data inválida.');
+  final dt = DateTime.tryParse(s);
+  if (dt == null || dt.toIso8601String().substring(0, 10) != s)
+    throw ApiError(400, 'Data inválida.');
+  return s;
+}
+
+class ApiError implements Exception {
+  final int status;
+  final String message;
+  ApiError(this.status, this.message);
+}
+
+Future<Connection> connect() async => Connection.open(
+  Endpoint(
+    host: '127.0.0.1',
+    port: 5432,
+    database: env['ACECOURT_DB_NOME'] ?? 'acecourt',
+    username: 'postgres',
+    password: env['ACECOURT_DB_SENHA']!,
+  ),
+  settings: const ConnectionSettings(sslMode: SslMode.disable),
+);
+
 Future<void> main() async {
-  final ambiente = Platform.environment;
-  final senha = ambiente['ACECOURT_DB_SENHA'];
-  if (senha == null || senha.isEmpty) {
-    stderr.writeln('Informe a senha do PostgreSQL no terminal.');
+  if ((env['ACECOURT_DB_SENHA'] ?? '').isEmpty) {
+    stderr.writeln('Informe ACECOURT_DB_SENHA.');
     exitCode = 1;
     return;
   }
-
-  final proprietarioId = int.tryParse(
-    ambiente['ACECOURT_PROPRIETARIO_ID'] ?? '',
-  );
-
-  final conexao = await Connection.open(
-    Endpoint(
-      host: '127.0.0.1',
-      port: 5432,
-      database: ambiente['ACECOURT_DB_NOME'] ?? 'acecourt',
-      username: 'postgres',
-      password: senha,
-    ),
-    settings: const ConnectionSettings(sslMode: SslMode.disable),
-  );
-
-  try {
-    final servidor = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080);
-    print('API rodando em http://127.0.0.1:8080/quadras');
-
-    await for (final requisicao in servidor) {
-      await responder(requisicao, conexao, proprietarioId);
-    }
-  } finally {
-    await conexao.close();
-  }
-}
-
-Future<void> responder(
-  HttpRequest requisicao,
-  Connection conexao,
-  int? proprietarioId,
-) async {
-  final resposta = requisicao.response;
-  resposta.headers.contentType = ContentType.json;
-
-  try {
-    if (requisicao.uri.path != '/quadras') {
-      erroHttp(resposta, HttpStatus.notFound, 'Rota não encontrada.');
-      return;
-    }
-
-    switch (requisicao.method) {
-      case 'GET':
-        resposta.headers.set('Access-Control-Allow-Origin', '*');
-        final resultado = await conexao.execute('''
-          SELECT id, nome, piso, coberta, tem_iluminacao, valor_hora_centavos
-          FROM quadras
-          WHERE ativa = TRUE
-          ORDER BY nome, id
-        ''');
-        resposta.write(jsonEncode(resultado.map(quadraJson).toList()));
-        return;
-
-      case 'POST':
-        if (proprietarioId == null || proprietarioId <= 0) {
-          erroHttp(
-            resposta,
-            HttpStatus.forbidden,
-            'Configure ACECOURT_PROPRIETARIO_ID para o cadastro local.',
-          );
-          return;
-        }
-        if (requisicao.headers.contentType?.mimeType != 'application/json') {
-          erroHttp(resposta, HttpStatus.unsupportedMediaType, 'Envie um JSON.');
-          return;
-        }
-
-        final quadra = await cadastrarQuadra(
-          requisicao,
-          conexao,
-          proprietarioId,
-        );
-        resposta.statusCode = HttpStatus.created;
-        resposta.write(jsonEncode(quadra));
-        return;
-
-      default:
-        resposta.headers.set('Allow', 'GET, POST');
-        erroHttp(
-          resposta,
-          HttpStatus.methodNotAllowed,
-          'Método não permitido.',
-        );
-    }
-  } on FormatException catch (erro) {
-    erroHttp(resposta, HttpStatus.badRequest, erro.message);
-  } on ServerException catch (erro) {
-    switch (erro.code) {
-      case '23503':
-        erroHttp(
-          resposta,
-          HttpStatus.badRequest,
-          'Proprietário não cadastrado.',
-        );
-      case '23514':
-        erroHttp(
-          resposta,
-          HttpStatus.badRequest,
-          'Os dados da quadra não atendem às regras do banco.',
-        );
-      case '23505':
-        erroHttp(
-          resposta,
-          HttpStatus.conflict,
-          'O cadastro entrou em conflito.',
-        );
-      default:
-        stderr.writeln(erro);
-        erroHttp(
-          resposta,
-          HttpStatus.internalServerError,
-          'Não foi possível acessar os dados das quadras.',
-        );
-    }
-  } catch (erro) {
-    stderr.writeln(erro);
-    erroHttp(
-      resposta,
-      HttpStatus.internalServerError,
-      'Não foi possível acessar os dados das quadras.',
+  final db = await connect();
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080);
+  print('AceCourt API: http://127.0.0.1:8080');
+  // Uma conexão independente para a fila, evitando interferir nas transações de reservas.
+  if ([
+    'ACECOURT_WA_TOKEN',
+    'ACECOURT_WA_PHONE_ID',
+    'ACECOURT_WA_TEMPLATE',
+    'ACECOURT_WA_VERSION',
+  ].every((k) => (env[k] ?? '').isNotEmpty)) {
+    final waDb = await connect();
+    var busy = false;
+    Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (busy) return;
+      busy = true;
+      try {
+        await sendConfirmations(waDb);
+      } catch (_) {
+        stderr.writeln('Falha na fila de confirmações.');
+      } finally {
+        busy = false;
+      }
+    });
+    print('Fila WhatsApp habilitada.');
+  } else {
+    print(
+      'WhatsApp não configurado: confirmações permanecem na fila; nenhum envio real.',
     );
-  } finally {
-    await resposta.close();
   }
-}
-
-Future<Map<String, Object?>> cadastrarQuadra(
-  HttpRequest requisicao,
-  Connection conexao,
-  int proprietarioId,
-) async {
-  final texto = await utf8.decoder.bind(requisicao).join();
-  final Object? dados;
   try {
-    dados = jsonDecode(texto);
-  } on FormatException {
-    throw const FormatException('O corpo da requisição contém JSON inválido.');
+    await for (final req in server) {
+      await respond(req, db);
+    }
+  } finally {
+    await db.close();
   }
-
-  if (dados is! Map<String, dynamic>) {
-    throw const FormatException('Envie os campos da quadra em um objeto JSON.');
-  }
-
-  final nome = dados['nome'];
-  final piso = dados['piso'];
-  final coberta = dados['coberta'];
-  final temIluminacao = dados['temIluminacao'] ?? false;
-  final valorHoraCentavos = dados['valorHoraCentavos'];
-
-  if (nome is! String ||
-      nome.trim().isEmpty ||
-      piso is! String ||
-      piso.trim().isEmpty) {
-    throw const FormatException('Preencha nome e piso.');
-  }
-  if ((coberta != null && coberta is! bool) || temIluminacao is! bool) {
-    throw const FormatException('Cobertura e iluminação devem ser booleanas.');
-  }
-  if (valorHoraCentavos is! int ||
-      valorHoraCentavos < 0 ||
-      valorHoraCentavos > 2147483647) {
-    throw const FormatException('Informe um valor válido em centavos.');
-  }
-
-  final resultado = await conexao.execute(
-    Sql.named('''
-      INSERT INTO quadras (
-        proprietario_id, nome, piso, coberta,
-        tem_iluminacao, valor_hora_centavos, ativa
-      )
-      VALUES (
-        CAST(@proprietarioId AS bigint), @nome, @piso, CAST(@coberta AS boolean),
-        @temIluminacao, CAST(@valorHoraCentavos AS integer), TRUE
-      )
-      RETURNING id, nome, piso, coberta, tem_iluminacao, valor_hora_centavos
-    '''),
-    parameters: {
-      'proprietarioId': proprietarioId,
-      'nome': nome.trim(),
-      'piso': piso.trim(),
-      'coberta': coberta,
-      'temIluminacao': temIluminacao,
-      'valorHoraCentavos': valorHoraCentavos,
-    },
-  );
-
-  return quadraJson(resultado.single);
 }
 
-Map<String, Object?> quadraJson(ResultRow linha) {
-  final dados = linha.toColumnMap();
+Future<Map<String, dynamic>> body(HttpRequest req) async {
+  final bytes = <int>[];
+  await for (final chunk in req) {
+    bytes.addAll(chunk);
+    if (bytes.length > 3000000) throw ApiError(413, 'Arquivo muito grande.');
+  }
+  final v = jsonDecode(utf8.decode(bytes));
+  if (v is! Map<String, dynamic>) throw ApiError(400, 'Envie um objeto JSON.');
+  return v;
+}
+
+void json(HttpResponse res, Object? data, [int status = 200]) {
+  res.statusCode = status;
+  res.write(jsonEncode(data));
+}
+
+Object? serialize(Object? v) => v is DateTime ? v.toUtc().toIso8601String() : v;
+Map<String, dynamic> row(ResultRow r) =>
+    r.toColumnMap().map((k, v) => MapEntry(k, serialize(v)));
+const courtColumns =
+    'id, proprietario_id, nome, piso, coberta, tem_iluminacao, valor_hora_centavos, ativa, (foto_base64 IS NOT NULL) AS tem_foto';
+Map<String, dynamic> court(ResultRow r) {
+  final d = row(r);
   return {
-    'id': dados['id'].toString(),
-    'nome': dados['nome'],
-    'piso': dados['piso'],
-    'coberta': dados['coberta'],
-    'temIluminacao': dados['tem_iluminacao'],
-    'valorHoraCentavos': dados['valor_hora_centavos'],
+    'id': str(d['id']),
+    'proprietarioId': str(d['proprietario_id']),
+    'nome': d['nome'],
+    'piso': d['piso'],
+    'coberta': d['coberta'],
+    'temIluminacao': d['tem_iluminacao'],
+    'valorHoraCentavos': d['valor_hora_centavos'],
+    'ativa': d['ativa'],
+    'temFoto': d['tem_foto'],
   };
 }
 
-void erroHttp(HttpResponse resposta, int status, String mensagem) {
-  resposta.statusCode = status;
-  resposta.write(jsonEncode({'erro': mensagem}));
+Future<int> owner(HttpRequest req, Connection db) async {
+  final h = req.headers.value('authorization') ?? '';
+  if (!h.startsWith('Bearer ') || h.length > 150)
+    throw ApiError(401, 'Entre na sua conta de proprietário.');
+  final rs = await db.execute(
+    Sql.named(
+      "SELECT proprietario_id FROM acecourt_sessoes WHERE token_hash=encode(digest(@token,'sha256'),'hex') AND expira_em>now()",
+    ),
+    parameters: {'token': h.substring(7)},
+  );
+  if (rs.isEmpty) throw ApiError(401, 'Sessão inválida ou expirada.');
+  return idOf(rs.single[0]);
+}
+
+Future<Map<String, dynamic>> session(Connection db, int id, String name) async {
+  final t = token();
+  await db.execute(
+    Sql.named(
+      "INSERT INTO acecourt_sessoes(token_hash,proprietario_id,expira_em) VALUES(encode(digest(@token,'sha256'),'hex'),@id,now()+interval '12 hours')",
+    ),
+    parameters: {'token': t, 'id': id},
+  );
+  return {'token': t, 'id': str(id), 'nome': name};
+}
+
+Future<void> expire(Connection db) async {
+  await db.execute(
+    "UPDATE reservas SET status='expirada' WHERE status='pendente' AND expira_em<=now()",
+  );
+  await db.execute(
+    "UPDATE acecourt_confirmacoes c SET codigo_pendente=NULL FROM reservas r WHERE r.id=c.reserva_id AND r.status IN ('expirada','cancelada') AND c.codigo_pendente IS NOT NULL",
+  );
+}
+
+Future<void> respond(HttpRequest req, Connection db) async {
+  final res = req.response;
+  res.headers.contentType = ContentType.json;
+  // Servidor apenas em loopback para desenvolvimento local.
+  res.headers.set('Access-Control-Allow-Origin', '*');
+  res.headers.set(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization',
+  );
+  res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+  res.headers.set('Cache-Control', 'no-store');
+  final path = req.uri.path;
+  final method = req.method;
+  final q = req.uri.queryParameters;
+  try {
+    if (method == 'OPTIONS') {
+      res.statusCode = 204;
+      return;
+    }
+    if (path == '/auth/cadastro' && method == 'POST') {
+      final b = await body(req);
+      final name = requiredText(b['nome'], 'nome');
+      final email = requiredText(b['email'], 'e-mail', 254).toLowerCase();
+      final pw = b['senha'];
+      if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email))
+        throw ApiError(400, 'E-mail inválido.');
+      if (pw is! String || pw.length < 8 || utf8.encode(pw).length > 72)
+        throw ApiError(
+          400,
+          'Use uma senha com pelo menos 8 caracteres e até 72 bytes.',
+        );
+      final rs = await db.execute(
+        Sql.named(
+          '''WITH p AS (INSERT INTO proprietarios(nome,identificador_autenticacao) VALUES(@nome,@ident) RETURNING id) INSERT INTO acecourt_credenciais(proprietario_id,email,senha_hash) SELECT id,@email,crypt(@senha,gen_salt('bf',12)) FROM p RETURNING proprietario_id''',
+        ),
+        parameters: {
+          'nome': name,
+          'ident': 'local:${token()}',
+          'email': email,
+          'senha': pw,
+        },
+      );
+      json(res, await session(db, idOf(rs.single[0]), name), 201);
+      return;
+    }
+    if (path == '/auth/login' && method == 'POST') {
+      final b = await body(req);
+      final email = requiredText(b['email'], 'e-mail', 254).toLowerCase();
+      final pw = b['senha'];
+      if (pw is! String || utf8.encode(pw).length > 72)
+        throw ApiError(401, 'Credenciais inválidas.');
+      final rs = await db.execute(
+        Sql.named(
+          '''SELECT p.id,p.nome FROM acecourt_credenciais c JOIN proprietarios p ON p.id=c.proprietario_id WHERE c.email=@email AND c.senha_hash=crypt(@senha,c.senha_hash)''',
+        ),
+        parameters: {'email': email, 'senha': pw},
+      );
+      if (rs.isEmpty) throw ApiError(401, 'E-mail ou senha incorretos.');
+      json(res, await session(db, idOf(rs.single[0]), str(rs.single[1])));
+      return;
+    }
+    if (path == '/auth/sair' && method == 'POST') {
+      await owner(req, db);
+      final t = req.headers.value('authorization')!.substring(7);
+      await db.execute(
+        Sql.named(
+          "DELETE FROM acecourt_sessoes WHERE token_hash=encode(digest(@token,'sha256'),'hex')",
+        ),
+        parameters: {'token': t},
+      );
+      json(res, {'ok': true});
+      return;
+    }
+    if (path == '/quadras' && method == 'GET') {
+      final rs = await db.execute(
+        'SELECT $courtColumns FROM quadras WHERE ativa=TRUE ORDER BY nome,id',
+      );
+      json(res, rs.map(court).toList());
+      return;
+    }
+    if (path == '/proprietario/quadras' && method == 'GET') {
+      final id = await owner(req, db);
+      final rs = await db.execute(
+        Sql.named(
+          'SELECT $courtColumns FROM quadras WHERE proprietario_id=@id ORDER BY nome,id',
+        ),
+        parameters: {'id': id},
+      );
+      json(res, rs.map(court).toList());
+      return;
+    }
+    if (path == '/quadras/foto' && method == 'GET') {
+      final rs = await db.execute(
+        Sql.named(
+          'SELECT foto_base64,foto_mime FROM quadras WHERE id=@id AND ativa AND foto_base64 IS NOT NULL',
+        ),
+        parameters: {'id': idOf(q['id'])},
+      );
+      if (rs.isEmpty) throw ApiError(404, 'Foto não encontrada.');
+      res.headers.contentType = ContentType.parse(str(rs.single[1]));
+      res.headers.set('X-Content-Type-Options', 'nosniff');
+      res.add(base64Decode(str(rs.single[0])));
+      return;
+    }
+    if (path == '/quadras' && (method == 'POST' || method == 'PUT')) {
+      final pid = await owner(req, db);
+      final b = await body(req);
+      final nome = requiredText(b['nome'], 'nome da quadra');
+      final piso = requiredText(b['piso'], 'tipo de piso');
+      final preco = b['valorHoraCentavos'];
+      final cob = b['coberta'];
+      final luz = b['temIluminacao'] ?? false;
+      if (preco is! int ||
+          preco < 0 ||
+          preco > 2147483647 ||
+          (cob != null && cob is! bool) ||
+          luz is! bool)
+        throw ApiError(400, 'Características ou preço inválidos.');
+      String? foto;
+      String? mime;
+      if (b['fotoBase64'] != null) {
+        foto = requiredText(b['fotoBase64'], 'foto', 2800000);
+        final bytes = base64Decode(foto);
+        if (bytes.length > 2000000) throw ApiError(413, 'Foto de até 2 MB.');
+        if (bytes.length > 8 &&
+            bytes[0] == 255 &&
+            bytes[1] == 216 &&
+            bytes[2] == 255) {
+          mime = 'image/jpeg';
+        } else if (bytes.length > 8 &&
+            [
+              137,
+              80,
+              78,
+              71,
+              13,
+              10,
+              26,
+              10,
+            ].asMap().entries.every((e) => bytes[e.key] == e.value)) {
+          mime = 'image/png';
+        } else {
+          throw ApiError(400, 'Envie uma imagem JPG ou PNG.');
+        }
+      }
+      final params = <String, dynamic>{
+        'pid': pid,
+        'nome': nome,
+        'piso': piso,
+        'cob': cob,
+        'luz': luz,
+        'preco': preco,
+        'foto': foto,
+        'mime': mime,
+      };
+      final Result rs;
+      if (method == 'POST') {
+        rs = await db.execute(
+          Sql.named(
+            'INSERT INTO quadras(proprietario_id,nome,piso,coberta,tem_iluminacao,valor_hora_centavos,foto_base64,foto_mime) VALUES(@pid,@nome,@piso,CAST(@cob AS boolean),@luz,@preco,CAST(@foto AS text),CAST(@mime AS text)) RETURNING $courtColumns',
+          ),
+          parameters: params,
+        );
+      } else {
+        params['id'] = idOf(b['id']);
+        params['remover'] = b['removerFoto'] == true;
+        params['ativa'] = b['ativa'] != false;
+        rs = await db.execute(
+          Sql.named(
+            'UPDATE quadras SET nome=@nome,piso=@piso,coberta=CAST(@cob AS boolean),tem_iluminacao=@luz,valor_hora_centavos=@preco,ativa=@ativa,foto_base64=CASE WHEN @remover THEN NULL ELSE COALESCE(CAST(@foto AS text),foto_base64) END,foto_mime=CASE WHEN @remover THEN NULL ELSE COALESCE(CAST(@mime AS text),foto_mime) END WHERE id=@id AND proprietario_id=@pid RETURNING $courtColumns',
+          ),
+          parameters: params,
+        );
+      }
+      if (rs.isEmpty) throw ApiError(404, 'Quadra não encontrada.');
+      json(res, court(rs.single), method == 'POST' ? 201 : 200);
+      return;
+    }
+    if (path == '/horarios' && method == 'GET') {
+      await expire(db);
+      final id = idOf(q['quadraId']);
+      final d = day(q['data']);
+      final rs = await db.execute(
+        Sql.named(
+          '''SELECT h.id,h.inicio,h.fim FROM horarios h JOIN quadras q ON q.id=h.quadra_id WHERE h.quadra_id=@id AND q.ativa AND h.disponibilizado AND h.inicio>now() AND (h.inicio AT TIME ZONE 'America/Sao_Paulo')::date=CAST(@data AS date) AND NOT EXISTS(SELECT 1 FROM ocupacoes_horario o WHERE o.horario_id=h.id) ORDER BY h.inicio''',
+        ),
+        parameters: {'id': id, 'data': d},
+      );
+      json(
+        res,
+        rs.map((r) {
+          final m = row(r);
+          return {'id': str(m['id']), 'inicio': m['inicio'], 'fim': m['fim']};
+        }).toList(),
+      );
+      return;
+    }
+    if (path == '/horarios' && method == 'POST') {
+      final pid = await owner(req, db);
+      final b = await body(req);
+      final id = idOf(b['quadraId']);
+      final s = str(b['inicio']);
+      final dt = DateTime.tryParse(s);
+      if (dt == null ||
+          !RegExp(r'T\d\d:00:00(?:\.000)?(?:Z|[+-]\d\d:\d\d)$').hasMatch(s) ||
+          !dt.isAfter(DateTime.now()))
+        throw ApiError(400, 'Informe um horário futuro, em hora inteira.');
+      final rs = await db.execute(
+        Sql.named(
+          '''INSERT INTO horarios(quadra_id,inicio,fim) SELECT id,CAST(@inicio AS timestamptz),CAST(@inicio AS timestamptz)+interval '1 hour' FROM quadras WHERE id=@id AND proprietario_id=@pid AND ativa ON CONFLICT(quadra_id,inicio) DO NOTHING RETURNING id,inicio,fim''',
+        ),
+        parameters: {
+          'id': id,
+          'pid': pid,
+          'inicio': dt.toUtc().toIso8601String(),
+        },
+      );
+      if (rs.isEmpty)
+        throw ApiError(409, 'Quadra indisponível ou horário já cadastrado.');
+      json(res, row(rs.single), 201);
+      return;
+    }
+    if (path == '/proprietario/agenda' && method == 'GET') {
+      await expire(db);
+      final pid = await owner(req, db);
+      final id = idOf(q['quadraId']);
+      final d = day(q['data']);
+      final rs = await db.execute(
+        Sql.named(
+          '''SELECT h.id,h.inicio,h.fim,h.disponibilizado,r.id AS reserva_id,r.nome_cliente,r.status FROM horarios h JOIN quadras q ON q.id=h.quadra_id LEFT JOIN ocupacoes_horario o ON o.horario_id=h.id LEFT JOIN reservas r ON r.id=o.reserva_id WHERE q.proprietario_id=@pid AND q.id=@id AND (h.inicio AT TIME ZONE 'America/Sao_Paulo')::date=CAST(@data AS date) ORDER BY h.inicio''',
+        ),
+        parameters: {'pid': pid, 'id': id, 'data': d},
+      );
+      json(res, rs.map(row).toList());
+      return;
+    }
+    if (path == '/horarios' && method == 'PUT') {
+      final pid = await owner(req, db);
+      final b = await body(req);
+      final id = idOf(b['id']);
+      final available = b['disponibilizado'];
+      if (available is! bool) throw ApiError(400, 'Disponibilidade inválida.');
+      final rs = await db.execute(
+        Sql.named(
+          '''UPDATE horarios h SET disponibilizado=@disp FROM quadras q WHERE q.id=h.quadra_id AND q.proprietario_id=@pid AND h.id=@id AND h.inicio>now() AND NOT EXISTS(SELECT 1 FROM ocupacoes_horario o WHERE o.horario_id=h.id) RETURNING h.id''',
+        ),
+        parameters: {'disp': available, 'pid': pid, 'id': id},
+      );
+      if (rs.isEmpty)
+        throw ApiError(409, 'Horário reservado, passado ou não encontrado.');
+      json(res, {'ok': true});
+      return;
+    }
+    if (path == '/reservas' && method == 'POST') {
+      final b = await body(req);
+      final hid = idOf(b['horarioId']);
+      final nome = requiredText(b['nomeCliente'], 'nome completo');
+      if (nome.split(RegExp(r'\s+')).length < 2)
+        throw ApiError(400, 'Informe nome e sobrenome.');
+      final tel = phone(b['telefone']);
+      final code = token();
+      await expire(db);
+      final created = await db.runTx((tx) async {
+        final hrs = await tx.execute(
+          Sql.named(
+            '''SELECT (h.inicio AT TIME ZONE 'America/Sao_Paulo')::date::text AS dia FROM horarios h JOIN quadras q ON q.id=h.quadra_id WHERE h.id=@id AND h.disponibilizado AND q.ativa AND h.inicio>now() FOR UPDATE OF h''',
+          ),
+          parameters: {'id': hid},
+        );
+        if (hrs.isEmpty) throw ApiError(409, 'Horário indisponível.');
+        final d = str(hrs.single[0]);
+        await tx.execute(
+          Sql.named('SELECT pg_advisory_xact_lock(hashtextextended(@chave,0))'),
+          parameters: {'chave': '$tel:$d'},
+        );
+        final counts = await tx.execute(
+          Sql.named(
+            '''SELECT count(*) FROM reservas r JOIN horarios h ON h.id=r.horario_id WHERE (CASE WHEN length(r.telefone_normalizado) IN (12,13) AND left(r.telefone_normalizado,2)='55' THEN substring(r.telefone_normalizado FROM 3) ELSE r.telefone_normalizado END)=@tel AND (h.inicio AT TIME ZONE 'America/Sao_Paulo')::date=CAST(@dia AS date) AND r.status IN ('pendente','confirmada','concluida')''',
+          ),
+          parameters: {'tel': tel, 'dia': d},
+        );
+        if (int.parse(str(counts.single[0])) >= 2)
+          throw ApiError(409, 'Limite de duas reservas por cliente no dia.');
+        final rs = await tx.execute(
+          Sql.named(
+            '''INSERT INTO reservas(horario_id,nome_cliente,telefone_normalizado,status,expira_em,hash_codigo_acesso) VALUES(@id,@nome,@tel,'pendente',now()+interval '15 minutes',encode(digest(@codigo,'sha256'),'hex')) RETURNING id,status,criada_em,expira_em''',
+          ),
+          parameters: {'id': hid, 'nome': nome, 'tel': tel, 'codigo': code},
+        );
+        final m = row(rs.single);
+        if (b['whatsapp'] == true) {
+          await tx.execute(
+            Sql.named(
+              'INSERT INTO acecourt_confirmacoes(reserva_id,codigo_pendente) VALUES(@id,@codigo)',
+            ),
+            parameters: {'id': idOf(m['id']), 'codigo': code},
+          );
+        }
+        return {
+          'id': str(m['id']),
+          'horarioId': str(hid),
+          'status': m['status'],
+          'criadaEm': m['criada_em'],
+          'expiraEm': m['expira_em'],
+          'codigoAcesso': code,
+        };
+      });
+      json(res, created, 201);
+      return;
+    }
+    if (path == '/reservas/consulta' && method == 'POST') {
+      await expire(db);
+      final b = await body(req);
+      final tel = phone(b['telefone']);
+      final code = requiredText(b['codigo'], 'código de acesso', 200);
+      final rs = await db.execute(
+        Sql.named(
+          '''SELECT r.id,r.status,r.nome_cliente,h.inicio,h.fim,q.nome AS quadra,q.valor_hora_centavos,c.status_envio FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id LEFT JOIN acecourt_confirmacoes c ON c.reserva_id=r.id WHERE (r.telefone_normalizado=@tel OR r.telefone_normalizado='55'||@tel) AND (r.hash_codigo_acesso=encode(digest(@codigo,'sha256'),'hex') OR r.hash_codigo_acesso=md5(@codigo))''',
+        ),
+        parameters: {'tel': tel, 'codigo': code},
+      );
+      if (rs.isEmpty)
+        throw ApiError(404, 'Reserva não encontrada com esses dados.');
+      json(res, row(rs.first));
+      return;
+    }
+    if (path == '/proprietario/reservas' && method == 'GET') {
+      await expire(db);
+      final pid = await owner(req, db);
+      final rs = await db.execute(
+        Sql.named(
+          '''SELECT r.id,r.nome_cliente,r.telefone_normalizado,r.status,h.inicio,h.fim,q.nome AS quadra FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id WHERE q.proprietario_id=@pid AND r.status IN ('pendente','confirmada','concluida','cancelada') ORDER BY r.criada_em DESC LIMIT 200''',
+        ),
+        parameters: {'pid': pid},
+      );
+      json(res, rs.map(row).toList());
+      return;
+    }
+    throw ApiError(404, 'Rota não implementada.');
+  } on ApiError catch (e) {
+    json(res, {'erro': e.message}, e.status);
+  } on FormatException {
+    json(res, {'erro': 'Dados inválidos.'}, 400);
+  } on ServerException catch (e) {
+    if (['23505', '23P01'].contains(e.code)) {
+      json(res, {'erro': 'Cadastro duplicado ou horário já ocupado.'}, 409);
+    } else if (['23503', '23514', '22007', '22008'].contains(e.code)) {
+      json(res, {'erro': 'Dados incompatíveis com o banco.'}, 400);
+    } else {
+      stderr.writeln('Erro SQL ${e.code}');
+      json(res, {'erro': 'Falha no banco de dados.'}, 500);
+    }
+  } catch (_) {
+    json(res, {'erro': 'Falha interna.'}, 500);
+  } finally {
+    await res.close();
+  }
+}
+
+// Só envia depois de a integração de pagamento confirmar a reserva e aprovar o pagamento.
+Future<void> sendConfirmations(Connection db) async {
+  await expire(db);
+  final rs = await db.execute(
+    '''SELECT c.reserva_id,c.codigo_pendente,r.telefone_normalizado,q.nome,h.inicio FROM acecourt_confirmacoes c JOIN reservas r ON r.id=c.reserva_id JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id WHERE c.status_envio='pendente' AND c.codigo_pendente IS NOT NULL AND r.status='confirmada' AND EXISTS(SELECT 1 FROM pagamentos p WHERE p.reserva_id=r.id AND p.status='aprovado') LIMIT 10''',
+  );
+  for (final r in rs) {
+    final id = idOf(r[0]);
+    final code = str(r[1]);
+    final to = '55${phone(r[2])}';
+    // Marcar antes de tentar evita reenvios automáticos ambíguos se houver timeout.
+    final claimed = await db.execute(
+      Sql.named(
+        "UPDATE acecourt_confirmacoes SET status_envio='falhou' WHERE reserva_id=@id AND status_envio='pendente' RETURNING reserva_id",
+      ),
+      parameters: {'id': id},
+    );
+    if (claimed.isEmpty) continue;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final version = env['ACECOURT_WA_VERSION']!;
+      final phoneId = env['ACECOURT_WA_PHONE_ID']!;
+      final request = await client.postUrl(
+        Uri.https('graph.facebook.com', '/$version/$phoneId/messages'),
+      );
+      request.headers.set(
+        'Authorization',
+        'Bearer ${env['ACECOURT_WA_TOKEN']}',
+      );
+      request.headers.contentType = ContentType.json;
+      request.write(
+        jsonEncode({
+          'messaging_product': 'whatsapp',
+          'to': to,
+          'type': 'template',
+          'template': {
+            'name': env['ACECOURT_WA_TEMPLATE'],
+            'language': {'code': 'pt_BR'},
+            'components': [
+              {
+                'type': 'body',
+                'parameters': [
+                  {'type': 'text', 'text': str(r[3])},
+                  {'type': 'text', 'text': code},
+                ],
+              },
+            ],
+          },
+        }),
+      );
+      final response = await request.close().timeout(
+        const Duration(seconds: 15),
+      );
+      await response.drain<void>().timeout(const Duration(seconds: 15));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await db.execute(
+          Sql.named(
+            "UPDATE acecourt_confirmacoes SET status_envio='aceito',codigo_pendente=NULL,enviado_em=now() WHERE reserva_id=@id",
+          ),
+          parameters: {'id': id},
+        );
+      }
+    } catch (_) {
+      stderr.writeln('Confirmação WhatsApp não aceita; revisar fila.');
+    } finally {
+      client.close(force: true);
+    }
+  }
 }
