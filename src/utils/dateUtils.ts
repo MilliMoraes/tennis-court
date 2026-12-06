@@ -1,7 +1,3 @@
-/**
- * Date and formatting utilities for AceCourt
- */
-
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
@@ -56,17 +52,32 @@ export function formatRelativeDate(isoString: string): string {
   const target = isoString;
 
   if (target === today) return 'Hoje';
-  
+
   const todayDate = parseISODate(today);
   const targetDate = parseISODate(target);
-  const diffDays = Math.round((targetDate.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24));
+  const diffDays = Math.round(
+    (targetDate.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24),
+  );
 
   if (diffDays === 1) return 'Amanhã';
   if (diffDays === -1) return 'Ontem';
 
   const dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-  const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  
+  const monthNames = [
+    'Jan',
+    'Fev',
+    'Mar',
+    'Abr',
+    'Mai',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Set',
+    'Out',
+    'Nov',
+    'Dez',
+  ];
+
   const dayOfWeek = dayNames[targetDate.getDay()];
   const day = targetDate.getDate();
   const month = monthNames[targetDate.getMonth()];
@@ -82,7 +93,9 @@ export function formatSlotLabel(startHour: number, endHour: number): string {
   return `${formatHour(startHour)} às ${formatHour(endHour)}`;
 }
 
-export function getUpcomingDays(count: number = 14): { iso: string; label: string; dayName: string; dayNumber: number }[] {
+export function getUpcomingDays(
+  count: number = 14,
+): { iso: string; label: string; dayName: string; dayNumber: number }[] {
   const days = [];
   const base = new Date();
   const dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -91,7 +104,7 @@ export function getUpcomingDays(count: number = 14): { iso: string; label: strin
     const d = new Date(base);
     d.setDate(base.getDate() + i);
     const iso = formatDateToISO(d);
-    
+
     let label = `${dayNames[d.getDay()]}, ${d.getDate()}`;
     if (i === 0) label = 'Hoje';
     else if (i === 1) label = 'Amanhã';
@@ -107,7 +120,10 @@ export function getUpcomingDays(count: number = 14): { iso: string; label: strin
   return days;
 }
 
-export const SURFACE_LABELS: Record<string, { label: string; color: string; badge: string }> = {
+export const SURFACE_LABELS: Record<
+  string,
+  { label: string; color: string; badge: string }
+> = {
   saibro: {
     label: 'Saibro (Clay)',
     color: '#d97706',

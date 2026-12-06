@@ -1,50 +1,55 @@
 import React, { useState } from 'react';
 import { useTennis } from '../../context/TennisContext';
 import { Booking } from '../../types/tennis';
-import { 
-  formatDateBR, 
-  formatSlotLabel, 
-  formatHour, 
-  getUpcomingDays, 
+import {
+  formatDateBR,
+  formatSlotLabel,
+  formatHour,
+  getUpcomingDays,
   getTodayDateString,
   formatCurrency,
-  formatPhone
+  formatPhone,
 } from '../../utils/dateUtils';
-import { 
-  Calendar, 
-  Clock, 
-  ShieldAlert, 
-  CheckCircle, 
-  X, 
-  Plus, 
-  AlertCircle, 
+import {
+  Calendar,
+  Clock,
+  ShieldAlert,
+  CheckCircle,
+  X,
+  Plus,
+  AlertCircle,
   Unlock,
-  Ticket
+  Ticket,
 } from 'lucide-react';
 import { ReceiptModal } from '../shared/ReceiptModal';
 
 export const OwnerScheduleGrid: React.FC = () => {
-  const { 
-    courts, 
-    bookings, 
-    blockSlot, 
-    unblockSlot, 
-    cancelBooking, 
-    completeBooking 
+  const {
+    courts,
+    bookings,
+    blockSlot,
+    unblockSlot,
+    cancelBooking,
+    completeBooking,
   } = useTennis();
 
-  const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString());
+  const [selectedDate, setSelectedDate] =
+    useState<string>(getTodayDateString());
   const upcomingDays = getUpcomingDays(14);
 
-  // Modals
-  const [blockModalData, setBlockModalData] = useState<{ courtId: string; hour: number } | null>(null);
-  const [blockReason, setBlockReason] = useState<string>('Manutenção do piso / Irrigação');
-  const [selectedBookingDetails, setSelectedBookingDetails] = useState<Booking | null>(null);
+  const [blockModalData, setBlockModalData] = useState<{
+    courtId: string;
+    hour: number;
+  } | null>(null);
+  const [blockReason, setBlockReason] = useState<string>(
+    'Manutenção do piso / Irrigação',
+  );
+  const [selectedBookingDetails, setSelectedBookingDetails] =
+    useState<Booking | null>(null);
   const [receiptBooking, setReceiptBooking] = useState<Booking | null>(null);
 
-  // Time hours from min open to max close
-  const minHour = Math.min(...courts.map(c => c.openHour), 6);
-  const maxHour = Math.max(...courts.map(c => c.closeHour), 23);
+  const minHour = Math.min(...courts.map((c) => c.openHour), 6);
+  const maxHour = Math.max(...courts.map((c) => c.closeHour), 23);
 
   const hoursList = [];
   for (let h = minHour; h < maxHour; h++) {
@@ -53,14 +58,18 @@ export const OwnerScheduleGrid: React.FC = () => {
 
   const handleConfirmBlock = () => {
     if (!blockModalData) return;
-    blockSlot(blockModalData.courtId, selectedDate, blockModalData.hour, blockReason);
+    blockSlot(
+      blockModalData.courtId,
+      selectedDate,
+      blockModalData.hour,
+      blockReason,
+    );
     setBlockModalData(null);
     setBlockReason('Manutenção do piso / Irrigação');
   };
 
   return (
     <div className="space-y-6">
-      {/* Header & Date Scroller */}
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -69,7 +78,8 @@ export const OwnerScheduleGrid: React.FC = () => {
               <span>Grade Geral de Ocupação</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Visualize a grade de horários de todas as quadras. Clique em um horário livre para bloqueá-lo para manutenção ou torneios.
+              Visualize a grade de horários de todas as quadras. Clique em um
+              horário livre para bloqueá-lo para manutenção ou torneios.
             </p>
           </div>
 
@@ -89,9 +99,8 @@ export const OwnerScheduleGrid: React.FC = () => {
           </div>
         </div>
 
-        {/* Date Selector */}
         <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {upcomingDays.map(day => {
+          {upcomingDays.map((day) => {
             const isSelected = selectedDate === day.iso;
             return (
               <button
@@ -105,14 +114,15 @@ export const OwnerScheduleGrid: React.FC = () => {
                 }`}
               >
                 <span>{day.label}</span>
-                <span className="text-[10px] opacity-75">{formatDateBR(day.iso)}</span>
+                <span className="text-[10px] opacity-75">
+                  {formatDateBR(day.iso)}
+                </span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Grid Matrix Table */}
       <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-xs">
@@ -121,8 +131,11 @@ export const OwnerScheduleGrid: React.FC = () => {
                 <th className="py-3 px-3 text-left w-24 sticky left-0 bg-slate-950/95 z-10 font-bold uppercase text-[10px] tracking-wider text-slate-400">
                   Horário
                 </th>
-                {courts.map(court => (
-                  <th key={court.id} className="py-3 px-3 text-left min-w-[180px] font-bold">
+                {courts.map((court) => (
+                  <th
+                    key={court.id}
+                    className="py-3 px-3 text-left min-w-[180px] font-bold"
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-white truncate">{court.name}</span>
                       <span className="text-[10px] text-amber-400 font-normal">
@@ -134,20 +147,25 @@ export const OwnerScheduleGrid: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
-              {hoursList.map(hour => (
-                <tr key={hour} className="hover:bg-slate-800/30 transition-colors">
-                  {/* Hour label */}
+              {hoursList.map((hour) => (
+                <tr
+                  key={hour}
+                  className="hover:bg-slate-800/30 transition-colors"
+                >
                   <td className="py-2.5 px-3 font-mono font-bold text-slate-400 sticky left-0 bg-slate-900/95 z-10 border-r border-slate-800/80">
                     {formatHour(hour)}
                   </td>
 
-                  {/* Courts Columns */}
-                  {courts.map(court => {
-                    const isWithinHours = hour >= court.openHour && hour < court.closeHour;
+                  {courts.map((court) => {
+                    const isWithinHours =
+                      hour >= court.openHour && hour < court.closeHour;
 
                     if (!court.isActive) {
                       return (
-                        <td key={court.id} className="p-1.5 bg-red-950/10 text-center text-[10px] text-red-400 italic">
+                        <td
+                          key={court.id}
+                          className="p-1.5 bg-red-950/10 text-center text-[10px] text-red-400 italic"
+                        >
                           Quadra em manutenção
                         </td>
                       );
@@ -155,18 +173,21 @@ export const OwnerScheduleGrid: React.FC = () => {
 
                     if (!isWithinHours) {
                       return (
-                        <td key={court.id} className="p-1.5 bg-slate-950/40 text-center text-[10px] text-slate-600">
+                        <td
+                          key={court.id}
+                          className="p-1.5 bg-slate-950/40 text-center text-[10px] text-slate-600"
+                        >
                           Fechada
                         </td>
                       );
                     }
 
-                    // Booking for this slot
                     const booking = bookings.find(
-                      b => b.courtId === court.id &&
-                           b.date === selectedDate &&
-                           b.startHour === hour &&
-                           b.status !== 'cancelled'
+                      (b) =>
+                        b.courtId === court.id &&
+                        b.date === selectedDate &&
+                        b.startHour === hour &&
+                        b.status !== 'cancelled',
                     );
 
                     if (booking) {
@@ -215,12 +236,13 @@ export const OwnerScheduleGrid: React.FC = () => {
                       );
                     }
 
-                    // Empty / Free slot
                     return (
                       <td key={court.id} className="p-1.5">
                         <button
                           type="button"
-                          onClick={() => setBlockModalData({ courtId: court.id, hour })}
+                          onClick={() =>
+                            setBlockModalData({ courtId: court.id, hour })
+                          }
                           className="w-full py-2 px-2.5 rounded-xl border border-dashed border-slate-800 hover:border-amber-400/50 hover:bg-slate-800/40 text-slate-500 hover:text-amber-400 flex items-center justify-center gap-1 transition-all group"
                           title="Clique para bloquear ou reservar"
                         >
@@ -239,12 +261,13 @@ export const OwnerScheduleGrid: React.FC = () => {
         </div>
       </div>
 
-      {/* Block Slot Modal */}
       {blockModalData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-slate-100">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-base text-white">Bloquear Horário na Grade</h3>
+              <h3 className="font-bold text-base text-white">
+                Bloquear Horário na Grade
+              </h3>
               <button
                 type="button"
                 onClick={() => setBlockModalData(null)}
@@ -255,7 +278,9 @@ export const OwnerScheduleGrid: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-400 mb-4">
-              Bloqueie este horário para impedir que clientes façam reservas públicas (ex: para irrigação, manutenção, aulas do clube ou torneio).
+              Bloqueie este horário para impedir que clientes façam reservas
+              públicas (ex: para irrigação, manutenção, aulas do clube ou
+              torneio).
             </p>
 
             <div className="space-y-3">
@@ -266,7 +291,7 @@ export const OwnerScheduleGrid: React.FC = () => {
                 <input
                   type="text"
                   value={blockReason}
-                  onChange={e => setBlockReason(e.target.value)}
+                  onChange={(e) => setBlockReason(e.target.value)}
                   placeholder="Ex: Manutenção do saibro, Torneio Interno..."
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
                 />
@@ -293,7 +318,6 @@ export const OwnerScheduleGrid: React.FC = () => {
         </div>
       )}
 
-      {/* Booking Details Modal */}
       {selectedBookingDetails && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-slate-100">
@@ -318,30 +342,43 @@ export const OwnerScheduleGrid: React.FC = () => {
             <div className="space-y-2.5 text-xs">
               <div className="flex justify-between">
                 <span className="text-slate-400">Data:</span>
-                <span className="font-semibold text-white">{formatDateBR(selectedBookingDetails.date)}</span>
+                <span className="font-semibold text-white">
+                  {formatDateBR(selectedBookingDetails.date)}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Horário:</span>
                 <span className="font-semibold text-white">
-                  {formatSlotLabel(selectedBookingDetails.startHour, selectedBookingDetails.endHour)}
+                  {formatSlotLabel(
+                    selectedBookingDetails.startHour,
+                    selectedBookingDetails.endHour,
+                  )}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Cliente / Solicitante:</span>
-                <span className="font-semibold text-white">{selectedBookingDetails.clientName}</span>
+                <span className="font-semibold text-white">
+                  {selectedBookingDetails.clientName}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Telefone:</span>
-                <span className="font-semibold text-white">{formatPhone(selectedBookingDetails.clientPhone)}</span>
+                <span className="font-semibold text-white">
+                  {formatPhone(selectedBookingDetails.clientPhone)}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Valor da Locação:</span>
-                <span className="font-bold text-amber-400">{formatCurrency(selectedBookingDetails.totalPrice)}</span>
+                <span className="font-bold text-amber-400">
+                  {formatCurrency(selectedBookingDetails.totalPrice)}
+                </span>
               </div>
               {selectedBookingDetails.blockedReason && (
                 <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-900/50 text-amber-300">
                   <p className="font-bold text-[11px]">Motivo do bloqueio:</p>
-                  <p className="text-[11px] mt-0.5">{selectedBookingDetails.blockedReason}</p>
+                  <p className="text-[11px] mt-0.5">
+                    {selectedBookingDetails.blockedReason}
+                  </p>
                 </div>
               )}
             </div>
@@ -387,7 +424,10 @@ export const OwnerScheduleGrid: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      cancelBooking(selectedBookingDetails.id, 'Cancelado pelo proprietário na grade');
+                      cancelBooking(
+                        selectedBookingDetails.id,
+                        'Cancelado pelo proprietário na grade',
+                      );
                       setSelectedBookingDetails(null);
                     }}
                     className="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-300 text-xs font-semibold"
@@ -412,7 +452,7 @@ export const OwnerScheduleGrid: React.FC = () => {
       {receiptBooking && (
         <ReceiptModal
           booking={receiptBooking}
-          court={courts.find(c => c.id === receiptBooking.courtId)}
+          court={courts.find((c) => c.id === receiptBooking.courtId)}
           onClose={() => setReceiptBooking(null)}
         />
       )}

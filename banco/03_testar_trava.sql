@@ -1,4 +1,3 @@
--- Execute após 01 e 02. Os registros de teste são revertidos no final.
 BEGIN;
 
 DO $$
@@ -92,6 +91,6 @@ BEGIN
 END;
 $$;
 
--- Valida também as chaves estrangeiras que seriam verificadas no COMMIT.
 SET CONSTRAINTS ALL IMMEDIATE;
+
 ROLLBACK;

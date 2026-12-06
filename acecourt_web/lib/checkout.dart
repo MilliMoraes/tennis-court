@@ -1,13 +1,9 @@
-
 import 'package:flutter/material.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final String reservaId;
 
-  final Future<dynamic> Function(
-    String metodo,
-    bool aprovar,
-  ) processar;
+  final Future<dynamic> Function(String metodo, bool aprovar) processar;
 
   const CheckoutScreen({
     super.key,
@@ -16,12 +12,10 @@ class CheckoutScreen extends StatefulWidget {
   });
 
   @override
-  State<CheckoutScreen> createState() =>
-      _CheckoutScreenState();
+  State<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
-class _CheckoutScreenState
-    extends State<CheckoutScreen> {
+class _CheckoutScreenState extends State<CheckoutScreen> {
   String metodo = 'pix';
   bool carregando = false;
   String? status;
@@ -38,20 +32,14 @@ class _CheckoutScreenState
     });
 
     try {
-      final resultado = await widget.processar(
-        metodo,
-        aprovar,
-      );
+      final resultado = await widget.processar(metodo, aprovar);
 
       if (!mounted) return;
 
       setState(() {
         status = resultado['status']?.toString();
-        referencia =
-            resultado['referencia']?.toString();
-        valor = int.tryParse(
-          resultado['valorCentavos'].toString(),
-        );
+        referencia = resultado['referencia']?.toString();
+        valor = int.tryParse(resultado['valorCentavos'].toString());
       });
     } catch (e) {
       if (mounted) {
@@ -75,8 +63,7 @@ class _CheckoutScreenState
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment:
-                CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Reserva nº ${widget.reservaId}'),
               const SizedBox(height: 12),
@@ -90,23 +77,16 @@ class _CheckoutScreenState
 
               const Text(
                 'Forma de pagamento',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
 
               const SizedBox(height: 12),
 
               DropdownButtonFormField<String>(
                 initialValue: metodo,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(border: OutlineInputBorder()),
                 items: const [
-                  DropdownMenuItem(
-                    value: 'pix',
-                    child: Text('Pix'),
-                  ),
+                  DropdownMenuItem(value: 'pix', child: Text('Pix')),
                   DropdownMenuItem(
                     value: 'cartao_credito',
                     child: Text('Cartão de crédito'),
@@ -127,27 +107,18 @@ class _CheckoutScreenState
 
               const SizedBox(height: 20),
 
-              if (carregando)
-                const Center(
-                  child: CircularProgressIndicator(),
-                ),
+              if (carregando) const Center(child: CircularProgressIndicator()),
 
               if (status != null)
                 Card(
-                  color: aprovado
-                      ? Colors.green.shade50
-                      : Colors.red.shade50,
+                  color: aprovado ? Colors.green.shade50 : Colors.red.shade50,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       children: [
                         Icon(
-                          aprovado
-                              ? Icons.check_circle
-                              : Icons.error_outline,
-                          color: aprovado
-                              ? Colors.green
-                              : Colors.red,
+                          aprovado ? Icons.check_circle : Icons.error_outline,
+                          color: aprovado ? Colors.green : Colors.red,
                           size: 36,
                         ),
 
@@ -157,9 +128,7 @@ class _CheckoutScreenState
                           aprovado
                               ? 'Pagamento aprovado!'
                               : 'Pagamento recusado.',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
 
                         Text(
@@ -173,20 +142,14 @@ class _CheckoutScreenState
                             'R\$ ${(valor! / 100).toStringAsFixed(2).replaceAll('.', ',')}',
                           ),
 
-                        if (referencia != null)
-                          SelectableText(referencia!),
+                        if (referencia != null) SelectableText(referencia!),
                       ],
                     ),
                   ),
                 ),
 
               if (erro != null)
-                Text(
-                  erro!,
-                  style: const TextStyle(
-                    color: Colors.red,
-                  ),
-                ),
+                Text(erro!, style: const TextStyle(color: Colors.red)),
 
               if (!aprovado && !carregando) ...[
                 const SizedBox(height: 16),
@@ -194,16 +157,12 @@ class _CheckoutScreenState
                 FilledButton.icon(
                   onPressed: () => pagar(true),
                   icon: const Icon(Icons.payment),
-                  label: const Text(
-                    'Simular pagamento aprovado',
-                  ),
+                  label: const Text('Simular pagamento aprovado'),
                 ),
 
                 OutlinedButton(
                   onPressed: () => pagar(false),
-                  child: const Text(
-                    'Simular pagamento recusado',
-                  ),
+                  child: const Text('Simular pagamento recusado'),
                 ),
               ],
             ],
@@ -213,9 +172,7 @@ class _CheckoutScreenState
 
       actions: [
         TextButton(
-          onPressed: carregando
-              ? null
-              : () => Navigator.pop(context),
+          onPressed: carregando ? null : () => Navigator.pop(context),
           child: const Text('Fechar'),
         ),
       ],

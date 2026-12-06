@@ -8,20 +8,17 @@ interface ClientCourtCatalogProps {
   onSelectCourtToBook: (courtId: string) => void;
 }
 
-export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({
-  onSelectCourtToBook,
-}) => {
+export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({ onSelectCourtToBook }) => {
   const { courts } = useTennis();
   const [filterSurface, setFilterSurface] = useState<SurfaceType | 'all'>('all');
 
-  const filteredCourts = courts.filter(court => {
+  const filteredCourts = courts.filter((court) => {
     if (filterSurface === 'all') return true;
     return court.surface === filterSurface;
   });
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
@@ -35,7 +32,6 @@ export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({
           </p>
         </div>
 
-        {/* Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           <button
             type="button"
@@ -95,9 +91,8 @@ export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({
         </div>
       </div>
 
-      {/* Courts Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {filteredCourts.map(court => {
+        {filteredCourts.map((court) => {
           const surfaceInfo = SURFACE_LABELS[court.surface] || SURFACE_LABELS.saibro;
 
           return (
@@ -107,7 +102,6 @@ export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({
                 !court.isActive ? 'border-red-900/30 opacity-70' : 'border-slate-800'
               }`}
             >
-              {/* Photo Banner */}
               <div className="relative h-48 w-full overflow-hidden bg-slate-950">
                 <img
                   src={court.imageUrl}
@@ -117,9 +111,10 @@ export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />
 
-                {/* Surface Tag */}
                 <div className="absolute top-3 left-3 flex items-center gap-2">
-                  <span className={`text-xs font-bold px-3 py-1 rounded-lg border backdrop-blur-md ${surfaceInfo.badge}`}>
+                  <span
+                    className={`text-xs font-bold px-3 py-1 rounded-lg border backdrop-blur-md ${surfaceInfo.badge}`}
+                  >
                     {surfaceInfo.label}
                   </span>
                   {court.isIndoor && (
@@ -129,16 +124,12 @@ export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({
                   )}
                 </div>
 
-                {/* Hourly Price Tag */}
                 <div className="absolute bottom-3 right-3 bg-slate-950/90 backdrop-blur-md border border-slate-700 px-3.5 py-1.5 rounded-xl shadow-lg">
                   <span className="text-[10px] text-slate-400 block -mb-0.5">Valor da hora</span>
-                  <span className="text-base font-extrabold text-lime-400">
-                    {formatCurrency(court.hourlyPrice)}
-                  </span>
+                  <span className="text-base font-extrabold text-lime-400">{formatCurrency(court.hourlyPrice)}</span>
                 </div>
               </div>
 
-              {/* Body */}
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -152,15 +143,14 @@ export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({
                     )}
                   </div>
 
-                  <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                    {court.description}
-                  </p>
+                  <p className="text-xs text-slate-400 mt-2 leading-relaxed">{court.description}</p>
 
-                  {/* Highlights */}
                   <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-slate-800/80 text-xs">
                     <div className="flex items-center gap-2 text-slate-300">
                       <Clock className="w-3.5 h-3.5 text-lime-400" />
-                      <span>{String(court.openHour).padStart(2, '0')}:00 às {String(court.closeHour).padStart(2, '0')}:00</span>
+                      <span>
+                        {String(court.openHour).padStart(2, '0')}:00 às {String(court.closeHour).padStart(2, '0')}:00
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-2 text-slate-300">
@@ -170,7 +160,6 @@ export const ClientCourtCatalog: React.FC<ClientCourtCatalogProps> = ({
                   </div>
                 </div>
 
-                {/* Action */}
                 <div className="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between">
                   <span className="text-[11px] text-slate-500">
                     {court.isActive ? 'Disponível para reservas' : 'Temporariamente indisponível'}

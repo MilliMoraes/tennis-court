@@ -1,21 +1,15 @@
-
 import 'package:flutter/material.dart';
 
 class AuditoriaScreen extends StatefulWidget {
   final Future<dynamic> Function() consultar;
 
-  const AuditoriaScreen({
-    super.key,
-    required this.consultar,
-  });
+  const AuditoriaScreen({super.key, required this.consultar});
 
   @override
-  State<AuditoriaScreen> createState() =>
-      _AuditoriaScreenState();
+  State<AuditoriaScreen> createState() => _AuditoriaScreenState();
 }
 
-class _AuditoriaScreenState
-    extends State<AuditoriaScreen> {
+class _AuditoriaScreenState extends State<AuditoriaScreen> {
   List<Map<String, dynamic>> registros = [];
   bool carregando = true;
   String? erro;
@@ -80,16 +74,13 @@ class _AuditoriaScreenState
   }
 
   String formatarData(dynamic valor) {
-    final data = DateTime.tryParse(
-      valor.toString(),
-    );
+    final data = DateTime.tryParse(valor.toString());
 
     if (data == null) return valor.toString();
 
     final local = data.toLocal();
 
-    String dois(int n) =>
-        n.toString().padLeft(2, '0');
+    String dois(int n) => n.toString().padLeft(2, '0');
 
     return '${dois(local.day)}/${dois(local.month)}/${local.year}'
         ' às ${dois(local.hour)}:${dois(local.minute)}:${dois(local.second)}';
@@ -98,8 +89,7 @@ class _AuditoriaScreenState
   @override
   Widget build(BuildContext context) {
     final filtrados = registros.where((r) {
-      return filtro == 'todos' ||
-          r['tipo'] == filtro;
+      return filtro == 'todos' || r['tipo'] == filtro;
     }).toList();
 
     return Scaffold(
@@ -116,15 +106,11 @@ class _AuditoriaScreenState
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
               'Histórico de operações',
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -165,28 +151,18 @@ class _AuditoriaScreenState
             if (carregando)
               const LinearProgressIndicator()
             else if (erro != null)
-              Text(
-                erro!,
-                style: const TextStyle(
-                  color: Colors.red,
-                ),
-              )
+              Text(erro!, style: const TextStyle(color: Colors.red))
             else ...[
               Text('${filtrados.length} registros'),
               const SizedBox(height: 10),
               Expanded(
                 child: filtrados.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Nenhum evento encontrado.',
-                        ),
-                      )
+                    ? const Center(child: Text('Nenhum evento encontrado.'))
                     : ListView.builder(
                         itemCount: filtrados.length,
                         itemBuilder: (context, index) {
                           final r = filtrados[index];
-                          final tipo =
-                              r['tipo'].toString();
+                          final tipo = r['tipo'].toString();
 
                           return Card(
                             child: ListTile(
@@ -194,9 +170,7 @@ class _AuditoriaScreenState
                                 Icons.history,
                                 color: corEvento(tipo),
                               ),
-                              title: Text(
-                                formatarTipo(tipo),
-                              ),
+                              title: Text(formatarTipo(tipo)),
                               subtitle: Text(
                                 'Reserva nº ${r['reserva_id']}\n'
                                 'Quadra: ${r['quadra']}\n'

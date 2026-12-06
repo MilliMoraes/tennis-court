@@ -1,7 +1,23 @@
 import React from 'react';
 import { Booking, Court } from '../../types/tennis';
-import { formatDateBR, formatSlotLabel, formatCurrency, formatPhone } from '../../utils/dateUtils';
-import { CheckCircle2, Share2, Printer, X, Calendar, Clock, MapPin, User, Phone, Sparkles } from 'lucide-react';
+import {
+  formatDateBR,
+  formatSlotLabel,
+  formatCurrency,
+  formatPhone,
+} from '../../utils/dateUtils';
+import {
+  CheckCircle2,
+  Share2,
+  Printer,
+  X,
+  Calendar,
+  Clock,
+  MapPin,
+  User,
+  Phone,
+  Sparkles,
+} from 'lucide-react';
 
 interface ReceiptModalProps {
   booking: Booking;
@@ -17,12 +33,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const shareOnWhatsApp = () => {
     const text = encodeURIComponent(
       `🎾 *Agendamento Confirmado no AceCourt!* 🎾\n\n` +
-      `*Quadra:* ${booking.courtName}\n` +
-      `*Data:* ${formatDateBR(booking.date)}\n` +
-      `*Horário:* ${formatSlotLabel(booking.startHour, booking.endHour)}\n` +
-      `*Atleta:* ${booking.clientName}\n` +
-      `*Código:* #${booking.id.slice(-6).toUpperCase()}\n\n` +
-      `Nos vemos na quadra! 🏆`
+        `*Quadra:* ${booking.courtName}\n` +
+        `*Data:* ${formatDateBR(booking.date)}\n` +
+        `*Horário:* ${formatSlotLabel(booking.startHour, booking.endHour)}\n` +
+        `*Atleta:* ${booking.clientName}\n` +
+        `*Código:* #${booking.id.slice(-6).toUpperCase()}\n\n` +
+        `Nos vemos na quadra! 🏆`,
     );
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
   };
@@ -34,10 +50,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
       <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-slate-100 overflow-hidden">
-        {/* Glow decoration */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-20 bg-lime-500/20 blur-3xl pointer-events-none" />
 
-        {/* Close Button */}
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
@@ -45,7 +59,6 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        {/* Header Ticket Badge */}
         <div className="text-center mb-6">
           <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-tr from-lime-500 to-emerald-400 flex items-center justify-center text-slate-950 shadow-lg shadow-lime-500/30">
             <CheckCircle2 className="w-8 h-8" />
@@ -54,16 +67,21 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             <Sparkles className="w-3.5 h-3.5" />
             Agendamento Confirmado
           </span>
-          <h3 className="text-xl font-bold mt-2 text-white">Comprovante de Reserva</h3>
-          <p className="text-xs text-slate-400">Apresente este voucher na recepção do clube</p>
+          <h3 className="text-xl font-bold mt-2 text-white">
+            Comprovante de Reserva
+          </h3>
+          <p className="text-xs text-slate-400">
+            Apresente este voucher na recepção do clube
+          </p>
         </div>
 
-        {/* Voucher Card */}
         <div className="bg-slate-950/80 rounded-2xl border border-slate-800 p-4 space-y-3.5 relative">
           <div className="flex items-start justify-between border-b border-slate-800/80 pb-3">
             <div>
               <p className="text-xs text-slate-400">Quadra</p>
-              <h4 className="font-bold text-base text-lime-400">{booking.courtName}</h4>
+              <h4 className="font-bold text-base text-lime-400">
+                {booking.courtName}
+              </h4>
               {court && (
                 <p className="text-xs text-slate-400 capitalize">
                   {court.surface} • {court.isIndoor ? 'Coberta' : 'Aberta'}
@@ -91,7 +109,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               <Clock className="w-4 h-4 text-lime-400 shrink-0" />
               <div>
                 <p className="text-slate-500 text-[10px]">Horário (1 hora)</p>
-                <p className="font-semibold">{formatSlotLabel(booking.startHour, booking.endHour)}</p>
+                <p className="font-semibold">
+                  {formatSlotLabel(booking.startHour, booking.endHour)}
+                </p>
               </div>
             </div>
 
@@ -99,7 +119,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               <User className="w-4 h-4 text-lime-400 shrink-0" />
               <div>
                 <p className="text-slate-500 text-[10px]">Atleta</p>
-                <p className="font-semibold truncate max-w-[120px]">{booking.clientName}</p>
+                <p className="font-semibold truncate max-w-[120px]">
+                  {booking.clientName}
+                </p>
               </div>
             </div>
 
@@ -107,14 +129,18 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               <Phone className="w-4 h-4 text-lime-400 shrink-0" />
               <div>
                 <p className="text-slate-500 text-[10px]">Telefone</p>
-                <p className="font-semibold">{formatPhone(booking.clientPhone)}</p>
+                <p className="font-semibold">
+                  {formatPhone(booking.clientPhone)}
+                </p>
               </div>
             </div>
           </div>
 
           <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
             <div>
-              <span className="text-[10px] text-slate-500">Valor da Locação</span>
+              <span className="text-[10px] text-slate-500">
+                Valor da Locação
+              </span>
               <p className="text-lg font-extrabold text-white">
                 {formatCurrency(booking.totalPrice)}
               </p>
@@ -128,7 +154,6 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="mt-5 grid grid-cols-2 gap-2.5">
           <button
             onClick={shareOnWhatsApp}

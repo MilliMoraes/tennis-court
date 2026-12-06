@@ -2,19 +2,19 @@ import React, { useState } from 'react';
 import { useTennis } from '../../context/TennisContext';
 import { Court, SurfaceType } from '../../types/tennis';
 import { formatCurrency, SURFACE_LABELS } from '../../utils/dateUtils';
-import { 
-  Plus, 
-  Edit3, 
-  Trash2, 
-  Power, 
-  Sun, 
-  Clock, 
-  DollarSign, 
-  Check, 
-  X, 
+import {
+  Plus,
+  Edit3,
+  Trash2,
+  Power,
+  Sun,
+  Clock,
+  DollarSign,
+  Check,
+  X,
   AlertTriangle,
   Sparkles,
-  Image as ImageIcon
+  Image as ImageIcon,
 } from 'lucide-react';
 
 const PRESET_IMAGES = [
@@ -41,17 +41,13 @@ interface OwnerCourtsManagerProps {
   onCloseAddModal?: () => void;
 }
 
-export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
-  isAddModalOpen = false,
-  onCloseAddModal,
-}) => {
+export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({ isAddModalOpen = false, onCloseAddModal }) => {
   const { courts, addCourt, updateCourt, deleteCourt, toggleCourtStatus } = useTennis();
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(isAddModalOpen);
   const [editingCourt, setEditingCourt] = useState<Court | null>(null);
   const [feedbackNotice, setFeedbackNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Form states
   const [name, setName] = useState<string>('');
   const [surface, setSurface] = useState<SurfaceType>('saibro');
   const [hourlyPrice, setHourlyPrice] = useState<number>(85);
@@ -156,7 +152,6 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
@@ -181,19 +176,20 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
       </div>
 
       {feedbackNotice && (
-        <div className={`p-4 rounded-2xl text-xs flex items-center gap-2.5 ${
-          feedbackNotice.type === 'success'
-            ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300'
-            : 'bg-red-500/10 border border-red-500/30 text-red-300'
-        }`}>
+        <div
+          className={`p-4 rounded-2xl text-xs flex items-center gap-2.5 ${
+            feedbackNotice.type === 'success'
+              ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300'
+              : 'bg-red-500/10 border border-red-500/30 text-red-300'
+          }`}
+        >
           {feedbackNotice.type === 'success' ? <Check className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
           <span>{feedbackNotice.message}</span>
         </div>
       )}
 
-      {/* Courts List */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {courts.map(court => {
+        {courts.map((court) => {
           const surfaceInfo = SURFACE_LABELS[court.surface] || SURFACE_LABELS.saibro;
 
           return (
@@ -203,17 +199,14 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
                 court.isActive ? 'border-slate-800' : 'border-red-900/40 opacity-75'
               }`}
             >
-              {/* Image & Badges */}
               <div className="relative h-44 w-full bg-slate-950 overflow-hidden">
-                <img
-                  src={court.imageUrl}
-                  alt={court.name}
-                  className="w-full h-full object-cover"
-                />
+                <img src={court.imageUrl} alt={court.name} className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/30 to-transparent" />
 
                 <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-md border backdrop-blur-md ${surfaceInfo.badge}`}>
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-md border backdrop-blur-md ${surfaceInfo.badge}`}
+                  >
                     {surfaceInfo.label}
                   </span>
                   {court.isIndoor && (
@@ -247,18 +240,17 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
                 </div>
               </div>
 
-              {/* Details */}
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
                   <h3 className="text-base font-bold text-white">{court.name}</h3>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-2">
-                    {court.description}
-                  </p>
+                  <p className="text-xs text-slate-400 mt-1 line-clamp-2">{court.description}</p>
 
                   <div className="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[11px] text-slate-300">
                     <div className="flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      <span>{String(court.openHour).padStart(2, '0')}:00 às {String(court.closeHour).padStart(2, '0')}:00</span>
+                      <span>
+                        {String(court.openHour).padStart(2, '0')}:00 às {String(court.closeHour).padStart(2, '0')}:00
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -267,7 +259,6 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
                   </div>
                 </div>
 
-                {/* Card Actions */}
                 <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
                   <button
                     type="button"
@@ -293,7 +284,6 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
         })}
       </div>
 
-      {/* Add / Edit Court Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
           <div className="relative w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-slate-100 max-h-[90vh] overflow-y-auto">
@@ -316,27 +306,23 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
 
             <form onSubmit={handleSubmitCourt} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Nome da Quadra *
-                </label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Nome da Quadra *</label>
                 <input
                   type="text"
                   required
                   placeholder="Ex: Quadra 5 - Saibro VIP"
                   value={name}
-                  onChange={e => setName(e.target.value)}
+                  onChange={(e) => setName(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Tipo de Superfície
-                  </label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Tipo de Superfície</label>
                   <select
                     value={surface}
-                    onChange={e => setSurface(e.target.value as SurfaceType)}
+                    onChange={(e) => setSurface(e.target.value as SurfaceType)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
                   >
                     <option value="saibro">Saibro (Clay)</option>
@@ -347,9 +333,7 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Valor por Hora (R$) *
-                  </label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Valor por Hora (R$) *</label>
                   <div className="relative">
                     <input
                       type="number"
@@ -358,7 +342,7 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
                       max={1000}
                       step={5}
                       value={hourlyPrice}
-                      onChange={e => setHourlyPrice(Number(e.target.value))}
+                      onChange={(e) => setHourlyPrice(Number(e.target.value))}
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 font-bold"
                     />
                     <DollarSign className="absolute left-3 top-3 w-4 h-4 text-slate-500" />
@@ -366,13 +350,12 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
                 </div>
               </div>
 
-              {/* Toggles: Indoor & Lighting */}
               <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-950 border border-slate-800">
                 <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-300 select-none">
                   <input
                     type="checkbox"
                     checked={isIndoor}
-                    onChange={e => setIsIndoor(e.target.checked)}
+                    onChange={(e) => setIsIndoor(e.target.checked)}
                     className="w-4 h-4 rounded text-amber-500 focus:ring-0 bg-slate-900 border-slate-700"
                   />
                   <span>Quadra Coberta</span>
@@ -382,47 +365,45 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
                   <input
                     type="checkbox"
                     checked={hasLighting}
-                    onChange={e => setHasLighting(e.target.checked)}
+                    onChange={(e) => setHasLighting(e.target.checked)}
                     className="w-4 h-4 rounded text-amber-500 focus:ring-0 bg-slate-900 border-slate-700"
                   />
                   <span>Iluminação Noturna</span>
                 </label>
               </div>
 
-              {/* Operating Hours */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Abertura (Hora)
-                  </label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Abertura (Hora)</label>
                   <select
                     value={openHour}
-                    onChange={e => setOpenHour(Number(e.target.value))}
+                    onChange={(e) => setOpenHour(Number(e.target.value))}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
                   >
-                    {[5, 6, 7, 8, 9, 10].map(h => (
-                      <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>
+                    {[5, 6, 7, 8, 9, 10].map((h) => (
+                      <option key={h} value={h}>
+                        {String(h).padStart(2, '0')}:00
+                      </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Fechamento (Hora)
-                  </label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Fechamento (Hora)</label>
                   <select
                     value={closeHour}
-                    onChange={e => setCloseHour(Number(e.target.value))}
+                    onChange={(e) => setCloseHour(Number(e.target.value))}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
                   >
-                    {[18, 19, 20, 21, 22, 23, 24].map(h => (
-                      <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>
+                    {[18, 19, 20, 21, 22, 23, 24].map((h) => (
+                      <option key={h} value={h}>
+                        {String(h).padStart(2, '0')}:00
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              {/* Image presets */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center justify-between">
                   <span>Foto da Quadra</span>
@@ -453,20 +434,18 @@ export const OwnerCourtsManager: React.FC<OwnerCourtsManagerProps> = ({
                   type="url"
                   placeholder="https://exemplo.com/imagem-quadra.jpg"
                   value={imageUrl}
-                  onChange={e => setImageUrl(e.target.value)}
+                  onChange={(e) => setImageUrl(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Descrição da Quadra
-                </label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Descrição da Quadra</label>
                 <textarea
                   rows={2}
                   placeholder="Detalhes sobre tipo de piso, manutenção recente, redes..."
                   value={description}
-                  onChange={e => setDescription(e.target.value)}
+                  onChange={(e) => setDescription(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-none"
                 />
               </div>

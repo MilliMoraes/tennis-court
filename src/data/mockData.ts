@@ -9,8 +9,10 @@ export const INITIAL_COURTS: Court[] = [
     hourlyPrice: 85,
     isIndoor: false,
     hasLighting: true,
-    imageUrl: 'https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=1000&q=80',
-    description: 'Quadra oficial de saibro europeu com drenagem rápida e iluminação LED profissional para jogos noturnos.',
+    imageUrl:
+      'https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=1000&q=80',
+    description:
+      'Quadra oficial de saibro europeu com drenagem rápida e iluminação LED profissional para jogos noturnos.',
     isActive: true,
     openHour: 6,
     closeHour: 23,
@@ -22,8 +24,10 @@ export const INITIAL_COURTS: Court[] = [
     hourlyPrice: 110,
     isIndoor: true,
     hasLighting: true,
-    imageUrl: 'https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?auto=format&fit=crop&w=1000&q=80',
-    description: 'Piso rápido amortecido em ambiente 100% coberto. Perfeita para dias de chuva ou sol intenso.',
+    imageUrl:
+      'https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?auto=format&fit=crop&w=1000&q=80',
+    description:
+      'Piso rápido amortecido em ambiente 100% coberto. Perfeita para dias de chuva ou sol intenso.',
     isActive: true,
     openHour: 7,
     closeHour: 23,
@@ -35,8 +39,10 @@ export const INITIAL_COURTS: Court[] = [
     hourlyPrice: 75,
     isIndoor: false,
     hasLighting: true,
-    imageUrl: 'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=1000&q=80',
-    description: 'Piso asfáltico acrílico de alta performance, padrão US Open, com ótima tração e quique regular.',
+    imageUrl:
+      'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=1000&q=80',
+    description:
+      'Piso asfáltico acrílico de alta performance, padrão US Open, com ótima tração e quique regular.',
     isActive: true,
     openHour: 6,
     closeHour: 22,
@@ -48,8 +54,10 @@ export const INITIAL_COURTS: Court[] = [
     hourlyPrice: 90,
     isIndoor: false,
     hasLighting: false,
-    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1000&q=80',
-    description: 'Grama sintética com amortecimento para menor impacto nas articulações, perfeita para duplas e lazer.',
+    imageUrl:
+      'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1000&q=80',
+    description:
+      'Grama sintética com amortecimento para menor impacto nas articulações, perfeita para duplas e lazer.',
     isActive: true,
     openHour: 7,
     closeHour: 18,
@@ -59,24 +67,20 @@ export const INITIAL_COURTS: Court[] = [
 export function generateInitialBookings(): Booking[] {
   const today = getTodayDateString();
   const d = new Date();
-  
-  // Yesterday
+
   const yesterdayDate = new Date(d);
   yesterdayDate.setDate(d.getDate() - 1);
   const yesterday = formatDateToISO(yesterdayDate);
 
-  // Tomorrow
   const tomorrowDate = new Date(d);
   tomorrowDate.setDate(d.getDate() + 1);
   const tomorrow = formatDateToISO(tomorrowDate);
 
-  // Day after tomorrow
   const inTwoDaysDate = new Date(d);
   inTwoDaysDate.setDate(d.getDate() + 2);
   const inTwoDays = formatDateToISO(inTwoDaysDate);
 
   return [
-    // Today bookings
     {
       id: 'b-101',
       courtId: 'court-1',
@@ -96,7 +100,7 @@ export function generateInitialBookings(): Booking[] {
       id: 'b-102',
       courtId: 'court-1',
       courtName: 'Quadra 1 - Saibro Central',
-      clientName: 'Carlos Eduardo Silva', // Has 2 bookings today!
+      clientName: 'Carlos Eduardo Silva',
       clientPhone: '(11) 98765-4321',
       date: today,
       startHour: 17,
@@ -165,7 +169,6 @@ export function generateInitialBookings(): Booking[] {
       blockedReason: 'Manutenção de rotina e irrigação do saibro',
     },
 
-    // Tomorrow bookings
     {
       id: 'b-201',
       courtId: 'court-1',
@@ -195,7 +198,6 @@ export function generateInitialBookings(): Booking[] {
       createdAt: new Date().toISOString(),
     },
 
-    // In two days
     {
       id: 'b-301',
       courtId: 'court-3',
@@ -211,7 +213,6 @@ export function generateInitialBookings(): Booking[] {
       createdAt: new Date().toISOString(),
     },
 
-    // Yesterday (completed for reporting)
     {
       id: 'b-001',
       courtId: 'court-1',

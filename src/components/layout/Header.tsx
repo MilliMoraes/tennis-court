@@ -1,13 +1,13 @@
 import React from 'react';
 import { useTennis } from '../../context/TennisContext';
-import { 
-  Smartphone, 
-  Monitor, 
-  RotateCcw, 
-  UserCheck, 
-  ShieldCheck, 
+import {
+  Smartphone,
+  Monitor,
+  RotateCcw,
+  UserCheck,
+  ShieldCheck,
   LogOut,
-  CalendarCheck
+  CalendarCheck,
 } from 'lucide-react';
 
 export const Header: React.FC = () => {
@@ -27,17 +27,22 @@ export const Header: React.FC = () => {
   };
 
   const handleReset = () => {
-    if (window.confirm('Deseja restaurar os dados originais de demonstração (quadras e agendamentos)?')) {
+    if (
+      window.confirm(
+        'Deseja restaurar os dados originais de demonstração (quadras e agendamentos)?',
+      )
+    ) {
       resetToDefaultData();
     }
   };
 
-  const activeBookingsCount = bookings.filter(b => b.status === 'confirmed').length;
+  const activeBookingsCount = bookings.filter(
+    (b) => b.status === 'confirmed',
+  ).length;
 
   return (
     <header className="sticky top-0 z-40 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 text-slate-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        {/* Brand */}
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-lime-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-lime-500/20 text-slate-950 font-black text-xl tracking-tighter">
             🎾
@@ -57,7 +62,6 @@ export const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Center / Role Switcher Tabs */}
         <div className="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 shadow-inner">
           <button
             type="button"
@@ -70,7 +74,9 @@ export const Header: React.FC = () => {
           >
             <UserCheck className="w-3.5 h-3.5" />
             <span>Área do Cliente</span>
-            <span className="hidden md:inline text-[10px] font-normal opacity-80">(Sem Login)</span>
+            <span className="hidden md:inline text-[10px] font-normal opacity-80">
+              (Sem Login)
+            </span>
           </button>
 
           <button
@@ -85,18 +91,23 @@ export const Header: React.FC = () => {
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Área do Proprietário</span>
             {isOwnerLoggedIn && (
-              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" title="Sessão ativa" />
+              <span
+                className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"
+                title="Sessão ativa"
+              />
             )}
           </button>
         </div>
 
-        {/* Right Tools: View frame toggle, Demo reset, Logout */}
         <div className="flex items-center gap-2">
-          {/* Mobile frame toggle (User requested Flutter app format) */}
           <button
             type="button"
-            onClick={() => setIsMobilePreview(prev => !prev)}
-            title={isMobilePreview ? 'Modo Tela Cheia' : 'Modo Simulador Flutter Mobile'}
+            onClick={() => setIsMobilePreview((prev) => !prev)}
+            title={
+              isMobilePreview
+                ? 'Modo Tela Cheia'
+                : 'Modo Simulador Flutter Mobile'
+            }
             className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/60 text-slate-300 hover:text-white transition-colors"
           >
             {isMobilePreview ? (
@@ -112,7 +123,6 @@ export const Header: React.FC = () => {
             )}
           </button>
 
-          {/* Reset Demo Data */}
           <button
             type="button"
             onClick={handleReset}
@@ -122,7 +132,6 @@ export const Header: React.FC = () => {
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
 
-          {/* Logout if owner is logged in */}
           {currentRole === 'owner' && isOwnerLoggedIn && (
             <button
               type="button"

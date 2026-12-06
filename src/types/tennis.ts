@@ -14,8 +14,8 @@ export interface Court {
   imageUrl: string;
   description: string;
   isActive: boolean;
-  openHour: number; // e.g. 6 (06:00)
-  closeHour: number; // e.g. 23 (23:00)
+  openHour: number;
+  closeHour: number;
 }
 
 export interface Booking {
@@ -24,15 +24,15 @@ export interface Booking {
   courtName: string;
   clientName: string;
   clientPhone: string;
-  date: string; // ISO format 'YYYY-MM-DD'
-  startHour: number; // e.g. 8 (means 08:00 - 09:00)
-  endHour: number; // e.g. 9
+  date: string;
+  startHour: number;
+  endHour: number;
   totalPrice: number;
   status: BookingStatus;
   paymentStatus: PaymentStatus;
   createdAt: string;
   notes?: string;
-  blockedReason?: string; // If blocked by owner
+  blockedReason?: string;
 }
 
 export interface ClientProfile {

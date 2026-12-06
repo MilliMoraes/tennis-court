@@ -33,7 +33,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
 }) => {
   const { bookings, courts, cancelBooking, clientProfile, setClientProfile } = useTennis();
 
-  // Initial phone from remembered profile, or sample Carlos Silva `(11) 98765-4321` for instant demo
   const [phoneSearch, setPhoneSearch] = useState<string>(
     clientProfile?.phone || '(11) 98765-4321'
   );
@@ -44,7 +43,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
 
   const cleanSearchDigits = cleanPhone(phoneSearch);
 
-  // Filter bookings for this client
   const clientBookings = useMemo(() => {
     if (!cleanSearchDigits || cleanSearchDigits.length < 8) return [];
     return bookings.filter(b => cleanPhone(b.clientPhone).includes(cleanSearchDigits));
@@ -78,7 +76,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Search Header Card */}
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -94,7 +91,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
             </p>
           </div>
 
-          {/* Quick Demo Phone button */}
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-slate-500">Exemplo para teste:</span>
             <button
@@ -107,7 +103,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
           </div>
         </div>
 
-        {/* Input bar */}
         <div className="mt-5 relative max-w-md">
           <input
             type="tel"
@@ -128,7 +123,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
         </div>
       )}
 
-      {/* Bookings View */}
       {cleanSearchDigits.length < 8 ? (
         <div className="p-8 text-center bg-slate-900/40 border border-slate-800/80 rounded-3xl">
           <Search className="w-10 h-10 text-slate-600 mx-auto mb-3" />
@@ -155,7 +149,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Active / Upcoming Bookings */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
@@ -244,7 +237,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
             )}
           </div>
 
-          {/* Past / Cancelled History */}
           {pastOrCancelledBookings.length > 0 && (
             <div className="space-y-3 pt-4 border-t border-slate-800">
               <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">
@@ -289,7 +281,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
         </div>
       )}
 
-      {/* Cancel Confirmation Modal */}
       {cancelModalBooking && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-slate-100">
@@ -335,7 +326,6 @@ export const ClientMyBookings: React.FC<ClientMyBookingsProps> = ({
         </div>
       )}
 
-      {/* Voucher modal */}
       {selectedBookingForReceipt && (
         <ReceiptModal
           booking={selectedBookingForReceipt}

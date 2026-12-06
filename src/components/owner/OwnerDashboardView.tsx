@@ -1,24 +1,24 @@
 import React from 'react';
 import { useTennis } from '../../context/TennisContext';
-import { 
-  formatCurrency, 
-  formatDateBR, 
-  formatSlotLabel, 
-  formatPhone, 
-  getTodayDateString 
+import {
+  formatCurrency,
+  formatDateBR,
+  formatSlotLabel,
+  formatPhone,
+  getTodayDateString,
 } from '../../utils/dateUtils';
-import { 
-  DollarSign, 
-  CalendarCheck, 
-  Clock, 
-  Award, 
-  Users, 
-  PlusCircle, 
-  FileText, 
-  CheckCircle, 
+import {
+  DollarSign,
+  CalendarCheck,
+  Clock,
+  Award,
+  Users,
+  PlusCircle,
+  FileText,
+  CheckCircle,
   ChevronRight,
   TrendingUp,
-  AlertCircle
+  AlertCircle,
 } from 'lucide-react';
 
 interface OwnerDashboardViewProps {
@@ -33,26 +33,34 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
   const { courts, bookings, completeBooking, cancelBooking } = useTennis();
   const today = getTodayDateString();
 
-  // Financial calculations
-  const nonCancelledBookings = bookings.filter(b => b.status !== 'cancelled' && b.status !== 'blocked');
-  const totalRevenue = nonCancelledBookings.reduce((sum, b) => sum + b.totalPrice, 0);
+  const nonCancelledBookings = bookings.filter(
+    (b) => b.status !== 'cancelled' && b.status !== 'blocked',
+  );
+  const totalRevenue = nonCancelledBookings.reduce(
+    (sum, b) => sum + b.totalPrice,
+    0,
+  );
 
-  const todayBookings = bookings.filter(b => b.date === today);
-  const todayActive = todayBookings.filter(b => b.status === 'confirmed' || b.status === 'completed');
+  const todayBookings = bookings.filter((b) => b.date === today);
+  const todayActive = todayBookings.filter(
+    (b) => b.status === 'confirmed' || b.status === 'completed',
+  );
   const todayRevenue = todayActive.reduce((sum, b) => sum + b.totalPrice, 0);
 
-  // Approximate occupancy rate for today
-  const activeCourts = courts.filter(c => c.isActive);
-  const totalDailySlotsAvailable = activeCourts.reduce((sum, c) => sum + (c.closeHour - c.openHour), 0);
-  const occupancyRate = totalDailySlotsAvailable > 0
-    ? Math.round((todayActive.length / totalDailySlotsAvailable) * 100)
-    : 0;
+  const activeCourts = courts.filter((c) => c.isActive);
+  const totalDailySlotsAvailable = activeCourts.reduce(
+    (sum, c) => sum + (c.closeHour - c.openHour),
+    0,
+  );
+  const occupancyRate =
+    totalDailySlotsAvailable > 0
+      ? Math.round((todayActive.length / totalDailySlotsAvailable) * 100)
+      : 0;
 
-  const totalClients = new Set(bookings.map(b => b.clientPhone)).size;
+  const totalClients = new Set(bookings.map((b) => b.clientPhone)).size;
 
   return (
     <div className="space-y-6">
-      {/* Top Welcome / Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
         <div>
           <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
@@ -62,7 +70,8 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
             Gestão do Clube AceCourt
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Visão consolidada de receitas, ocupação e reservas em tempo real para hoje, {formatDateBR(today)}.
+            Visão consolidada de receitas, ocupação e reservas em tempo real
+            para hoje, {formatDateBR(today)}.
           </p>
         </div>
 
@@ -87,12 +96,12 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Revenue */}
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Receita Total</span>
+            <span className="text-xs font-semibold text-slate-400">
+              Receita Total
+            </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
               <DollarSign className="w-4 h-4" />
             </div>
@@ -106,10 +115,11 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
           </span>
         </div>
 
-        {/* Today's Revenue */}
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Receita Hoje</span>
+            <span className="text-xs font-semibold text-slate-400">
+              Receita Hoje
+            </span>
             <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
               <CalendarCheck className="w-4 h-4" />
             </div>
@@ -122,10 +132,11 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
           </span>
         </div>
 
-        {/* Occupancy Rate */}
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Taxa de Ocupação</span>
+            <span className="text-xs font-semibold text-slate-400">
+              Taxa de Ocupação
+            </span>
             <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center">
               <Clock className="w-4 h-4" />
             </div>
@@ -141,16 +152,20 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Courts / Clients */}
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Quadras Ativas</span>
+            <span className="text-xs font-semibold text-slate-400">
+              Quadras Ativas
+            </span>
             <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
               <Award className="w-4 h-4" />
             </div>
           </div>
           <p className="text-xl sm:text-2xl font-black text-white mt-2">
-            {activeCourts.length} <span className="text-xs font-normal text-slate-400">de {courts.length}</span>
+            {activeCourts.length}{' '}
+            <span className="text-xs font-normal text-slate-400">
+              de {courts.length}
+            </span>
           </p>
           <span className="text-[11px] text-purple-300 mt-1 block">
             {totalClients} atletas cadastrados
@@ -158,7 +173,6 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Today's Schedule Timeline */}
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between">
           <div>
@@ -183,53 +197,63 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
 
         {todayBookings.length === 0 ? (
           <div className="p-6 text-center bg-slate-950/60 rounded-2xl border border-slate-800">
-            <p className="text-xs text-slate-400">Nenhum agendamento marcado para hoje ainda.</p>
+            <p className="text-xs text-slate-400">
+              Nenhum agendamento marcado para hoje ainda.
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {todayBookings.map(b => (
+            {todayBookings.map((b) => (
               <div
                 key={b.id}
                 className={`p-4 rounded-2xl border transition-all ${
                   b.status === 'blocked'
                     ? 'bg-amber-950/20 border-amber-900/40'
                     : b.status === 'cancelled'
-                    ? 'bg-slate-950/40 border-slate-800 opacity-60'
-                    : 'bg-slate-950/80 border-slate-800'
+                      ? 'bg-slate-950/40 border-slate-800 opacity-60'
+                      : 'bg-slate-950/80 border-slate-800'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-xs text-amber-400">
                     {formatSlotLabel(b.startHour, b.endHour)}
                   </span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    b.status === 'confirmed'
-                      ? 'bg-lime-400/20 text-lime-300'
-                      : b.status === 'completed'
-                      ? 'bg-blue-400/20 text-blue-300'
-                      : b.status === 'blocked'
-                      ? 'bg-amber-400/20 text-amber-300'
-                      : 'bg-red-500/20 text-red-300'
-                  }`}>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      b.status === 'confirmed'
+                        ? 'bg-lime-400/20 text-lime-300'
+                        : b.status === 'completed'
+                          ? 'bg-blue-400/20 text-blue-300'
+                          : b.status === 'blocked'
+                            ? 'bg-amber-400/20 text-amber-300'
+                            : 'bg-red-500/20 text-red-300'
+                    }`}
+                  >
                     {b.status === 'confirmed'
                       ? 'Confirmado'
                       : b.status === 'completed'
-                      ? 'Concluído'
-                      : b.status === 'blocked'
-                      ? 'Bloqueio'
-                      : 'Cancelado'}
+                        ? 'Concluído'
+                        : b.status === 'blocked'
+                          ? 'Bloqueio'
+                          : 'Cancelado'}
                   </span>
                 </div>
 
-                <h4 className="font-bold text-sm text-white mt-1">{b.courtName}</h4>
+                <h4 className="font-bold text-sm text-white mt-1">
+                  {b.courtName}
+                </h4>
 
                 <div className="mt-2 text-xs text-slate-300 space-y-0.5">
                   <p className="font-semibold">{b.clientName}</p>
                   {b.status !== 'blocked' && (
-                    <p className="text-[11px] text-slate-400">{formatPhone(b.clientPhone)}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {formatPhone(b.clientPhone)}
+                    </p>
                   )}
                   {b.blockedReason && (
-                    <p className="text-[11px] text-amber-300 italic">Motivo: {b.blockedReason}</p>
+                    <p className="text-[11px] text-amber-300 italic">
+                      Motivo: {b.blockedReason}
+                    </p>
                   )}
                 </div>
 
@@ -248,7 +272,9 @@ export const OwnerDashboardView: React.FC<OwnerDashboardViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => cancelBooking(b.id, 'Cancelado pelo proprietário')}
+                        onClick={() =>
+                          cancelBooking(b.id, 'Cancelado pelo proprietário')
+                        }
                         className="px-2 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 text-[10px] font-bold"
                       >
                         Cancelar

@@ -1,27 +1,25 @@
--- Requer public.horarios e public.reservas com a estrutura de 01_modelagem.sql.
 BEGIN;
 
--- Mantém a carga inicial e a instalação do gatilho na mesma transação.
 LOCK TABLE public.reservas IN SHARE ROW EXCLUSIVE MODE;
 
 CREATE TABLE public.ocupacoes_horario (
-    horario_id bigint PRIMARY KEY REFERENCES public.horarios(id),
+    horario_id bigint PRIMARY KEY REFERENCES public.horarios (id),
     reserva_id bigint NOT NULL UNIQUE,
-    FOREIGN KEY (reserva_id, horario_id)
-        REFERENCES public.reservas (id, horario_id) ON DELETE CASCADE
-        DEFERRABLE INITIALLY DEFERRED
+    FOREIGN KEY (reserva_id, horario_id) REFERENCES public.reservas (id, horario_id) ON DELETE CASCADE
+    DEFERRABLE INITIALLY DEFERRED
 );
 
--- Se já houver duas reservas que ocupam o mesmo horário, a migração falha.
-INSERT INTO public.ocupacoes_horario (horario_id, reserva_id)
-SELECT horario_id, id
-FROM public.reservas
-WHERE status IN ('pendente', 'confirmada');
+INSERT INTO
+    public.ocupacoes_horario (horario_id, reserva_id)
+SELECT
+    horario_id,
+    id
+FROM
+    public.reservas
+WHERE
+    status IN ('pendente', 'confirmada');
 
-CREATE FUNCTION public.sincronizar_ocupacao_horario()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
+CREATE FUNCTION public.sincronizar_ocupacao_horario () RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'UPDATE' THEN
         IF OLD.horario_id = NEW.horario_id
@@ -51,8 +49,8 @@ END;
 $$;
 
 CREATE TRIGGER reservas_sincronizar_ocupacao
-AFTER INSERT OR UPDATE OF status, horario_id ON public.reservas
-FOR EACH ROW
-EXECUTE FUNCTION public.sincronizar_ocupacao_horario();
+AFTER INSERT OR UPDATE OF status,
+horario_id ON public.reservas FOR EACH ROW
+EXECUTE FUNCTION public.sincronizar_ocupacao_horario ();
 
 COMMIT;

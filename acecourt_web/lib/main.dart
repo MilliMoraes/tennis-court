@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'checkout.dart';
 import 'auditoria.dart';
 
@@ -592,49 +593,48 @@ class _BookingState extends State<Booking> {
               ],
             ),
           ),
-          
-actions: [
-  TextButton(
-    onPressed: () => Navigator.pop(c),
-    child: const Text('Fechar'),
-  ),
-  FilledButton.icon(
-    icon: const Icon(Icons.payment),
-    label: const Text('Ir para pagamento'),
-    onPressed: () async {
-      final telefone = phone.text.trim();
-      Navigator.pop(c);
 
-      if (!mounted) return;
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Fechar'),
+            ),
+            FilledButton.icon(
+              icon: const Icon(Icons.payment),
+              label: const Text('Ir para pagamento'),
+              onPressed: () async {
+                final telefone = phone.text.trim();
+                Navigator.pop(c);
 
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => CheckoutScreen(
-          reservaId: txt(r['id']),
-          processar: (metodo, aprovar) async {
-            return await api(
-              'POST',
-              '/pagamentos',
-              data: {
-                'reservaId': r['id'],
-                'telefone': telefone,
-                'codigo': r['codigoAcesso'],
-                'metodo': metodo,
-                'simularAprovacao': aprovar,
+                if (!mounted) return;
+
+                await showDialog<void>(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) => CheckoutScreen(
+                    reservaId: txt(r['id']),
+                    processar: (metodo, aprovar) async {
+                      return await api(
+                        'POST',
+                        '/pagamentos',
+                        data: {
+                          'reservaId': r['id'],
+                          'telefone': telefone,
+                          'codigo': r['codigoAcesso'],
+                          'metodo': metodo,
+                          'simularAprovacao': aprovar,
+                        },
+                      );
+                    },
+                  ),
+                );
+
+                if (mounted) {
+                  await load();
+                }
               },
-            );
-          },
-        ),
-      );
-
-      if (mounted) {
-        await load();
-      }
-    },
-  ),
-],
-
+            ),
+          ],
         ),
       );
     } catch (e) {
@@ -1128,77 +1128,121 @@ class _DashboardState extends State<Dashboard> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          header(
-            'Olá, ${widget.session['nome']}',
-            'Administre suas quadras e acompanhe a ocupação.',
-          ),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              Chip(label: Text('${courts.length} quadras')),
-              Chip(
-                label: Text(
-                  '${reservations.where((r) => r['status'] == 'confirmada').length} confirmadas',
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: green,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Olá, ${widget.session['nome']}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.notifications_outlined),
-                label: Text('$notices novos avisos'),
-                onPressed: () => setState(() {
-                  tab = 2;
-                  notices = 0;
-                }),
-              ),
-              OutlinedButton(
-                onPressed: () async {
-                  try {
-                    await api('POST', '/auth/sair', token: token);
-                  } catch (_) {}
-                  if (c.mounted) Navigator.pop(c);
-                },
-                
-                
-                child: const Text('Sair'),
-              ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.history),
-                label: const Text('Logs e auditoria'),
-                onPressed: () {
-                  Navigator.push(
-                    c,
-                    MaterialPageRoute(
-                      builder: (_) => AuditoriaScreen(
-                        consultar: () => api(
-                          'GET',
-                          '/proprietario/auditoria',
-                          token: token,
-                        ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Administre suas quadras e acompanhe a ocupação.',
+                  style: TextStyle(color: Colors.white, fontSize: 16),
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    Chip(
+                      avatar: const Icon(Icons.sports_tennis),
+                      label: Text('${courts.length} quadras'),
+                    ),
+                    Chip(
+                      avatar: const Icon(Icons.event_available_outlined),
+                      label: Text(
+                        '${reservations.where((r) => r['status'] == 'confirmada').length} confirmadas',
                       ),
                     ),
-                  );
-                },
+                    ActionChip(
+                      avatar: const Icon(Icons.notifications_outlined),
+                      label: Text('$notices novos avisos'),
+                      onPressed: () => setState(() {
+                        tab = 2;
+                        notices = 0;
+                      }),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (index, label, icon) in const [
+                    (0, 'Minhas quadras', Icons.sports_tennis),
+                    (1, 'Agenda', Icons.calendar_month_outlined),
+                    (2, 'Reservas', Icons.confirmation_number_outlined),
+                  ])
+                    ChoiceChip(
+                      avatar: Icon(icon, size: 18),
+                      label: Text(label),
+                      selected: tab == index,
+                      onSelected: (_) {
+                        setState(() => tab = index);
+                        if (index == 1) loadAgenda();
+                        if (index == 2) poll();
+                      },
+                    ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.history),
+                    label: const Text('Logs e auditoria'),
+                    onPressed: () {
+                      Navigator.push(
+                        c,
+                        MaterialPageRoute(
+                          builder: (_) => AuditoriaScreen(
+                            consultar: () => api(
+                              'GET',
+                              '/proprietario/auditoria',
+                              token: token,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Sair'),
+                    onPressed: () async {
+                      try {
+                        await api('POST', '/auth/sair', token: token);
+                      } catch (_) {}
+                      if (c.mounted) Navigator.pop(c);
+                    },
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final i in [0, 1, 2])
-                ChoiceChip(
-                  label: Text(['Minhas quadras', 'Agenda', 'Reservas'][i]),
-                  selected: tab == i,
-                  onSelected: (_) {
-                    setState(() => tab = i);
-                    if (i == 1) loadAgenda();
-                    if (i == 2) poll();
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 16),
 
           if (error != null)
             Text(error!, style: const TextStyle(color: Colors.red)),

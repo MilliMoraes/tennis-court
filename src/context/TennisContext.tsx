@@ -24,26 +24,38 @@ interface TennisContextType {
   setClientProfile: (profile: ClientProfile | null) => void;
   isMobilePreview: boolean;
   setIsMobilePreview: (val: boolean | ((prev: boolean) => boolean)) => void;
-  
-  // Booking operations
-  addBooking: (params: AddBookingParams) => { success: boolean; message: string; booking?: Booking };
-  cancelBooking: (bookingId: string, reason?: string) => { success: boolean; message: string };
+
+  addBooking: (params: AddBookingParams) => {
+    success: boolean;
+    message: string;
+    booking?: Booking;
+  };
+  cancelBooking: (
+    bookingId: string,
+    reason?: string,
+  ) => { success: boolean; message: string };
   completeBooking: (bookingId: string) => void;
   getClientBookingsCountForDay: (phone: string, date: string) => number;
   isSlotAvailable: (courtId: string, date: string, hour: number) => boolean;
-  getSlotBooking: (courtId: string, date: string, hour: number) => Booking | undefined;
+  getSlotBooking: (
+    courtId: string,
+    date: string,
+    hour: number,
+  ) => Booking | undefined;
 
-  // Court operations (Owner)
   addCourt: (courtData: Omit<Court, 'id'>) => Court;
   updateCourt: (courtId: string, updates: Partial<Court>) => void;
   deleteCourt: (courtId: string) => { success: boolean; message: string };
   toggleCourtStatus: (courtId: string) => void;
 
-  // Owner slot block
-  blockSlot: (courtId: string, date: string, startHour: number, reason: string) => { success: boolean; message: string };
+  blockSlot: (
+    courtId: string,
+    date: string,
+    startHour: number,
+    reason: string,
+  ) => { success: boolean; message: string };
   unblockSlot: (bookingId: string) => void;
 
-  // Reset
   resetToDefaultData: () => void;
 }
 
@@ -57,14 +69,14 @@ const STORAGE_KEYS = {
 
 const TennisContext = createContext<TennisContextType | undefined>(undefined);
 
-export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [courts, setCourts] = useState<Court[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.COURTS);
       if (saved) return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
+    } catch {}
     return INITIAL_COURTS;
   });
 
@@ -72,9 +84,7 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.BOOKINGS);
       if (saved) return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
+    } catch {}
     return generateInitialBookings();
   });
 
@@ -88,15 +98,15 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [currentRole, setCurrentRole] = useState<UserRole>('client');
 
-  const [clientProfile, setClientProfileState] = useState<ClientProfile | null>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.CLIENT_PROFILE);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
-    return null;
-  });
+  const [clientProfile, setClientProfileState] = useState<ClientProfile | null>(
+    () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEYS.CLIENT_PROFILE);
+        if (saved) return JSON.parse(saved);
+      } catch {}
+      return null;
+    },
+  );
 
   const [isMobilePreview, setIsMobilePreview] = useState<boolean>(() => {
     try {
@@ -107,7 +117,6 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   });
 
-  // Save changes to localStorage
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.COURTS, JSON.stringify(courts));
   }, [courts]);
@@ -122,7 +131,10 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     if (clientProfile) {
-      localStorage.setItem(STORAGE_KEYS.CLIENT_PROFILE, JSON.stringify(clientProfile));
+      localStorage.setItem(
+        STORAGE_KEYS.CLIENT_PROFILE,
+        JSON.stringify(clientProfile),
+      );
     }
   }, [clientProfile]);
 
@@ -138,12 +150,18 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const loginOwner = (password: string) => {
-    // Standard owner password (default 'admin123' or any 4+ char password for ease of testing)
-    if (password === 'admin123' || password === 'acecourt2026' || password === '1234') {
+    if (
+      password === 'admin123' ||
+      password === 'acecourt2026' ||
+      password === '1234'
+    ) {
       setIsOwnerLoggedIn(true);
       return { success: true, message: 'Login realizado com sucesso!' };
     }
-    return { success: false, message: 'Senha incorreta. A senha padrão do proprietário é: admin123' };
+    return {
+      success: false,
+      message: 'Senha incorreta. A senha padrão do proprietário é: admin123',
+    };
   };
 
   const logoutOwner = () => {
@@ -151,44 +169,54 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setCurrentRole('client');
   };
 
-  // Count active bookings for a phone number on a specific day
-  const getClientBookingsCountForDay = (phone: string, date: string): number => {
+  const getClientBookingsCountForDay = (
+    phone: string,
+    date: string,
+  ): number => {
     const targetDigits = cleanPhone(phone);
     if (!targetDigits) return 0;
 
-    return bookings.filter(b => {
+    return bookings.filter((b) => {
       if (b.status === 'cancelled') return false;
       if (b.date !== date) return false;
       return cleanPhone(b.clientPhone) === targetDigits;
     }).length;
   };
 
-  // Check if a slot is available
-  const isSlotAvailable = (courtId: string, date: string, hour: number): boolean => {
-    const court = courts.find(c => c.id === courtId);
+  const isSlotAvailable = (
+    courtId: string,
+    date: string,
+    hour: number,
+  ): boolean => {
+    const court = courts.find((c) => c.id === courtId);
     if (!court || !court.isActive) return false;
     if (hour < court.openHour || hour >= court.closeHour) return false;
 
-    const existing = bookings.find(b => 
-      b.courtId === courtId &&
-      b.date === date &&
-      b.startHour === hour &&
-      b.status !== 'cancelled'
+    const existing = bookings.find(
+      (b) =>
+        b.courtId === courtId &&
+        b.date === date &&
+        b.startHour === hour &&
+        b.status !== 'cancelled',
     );
 
     return !existing;
   };
 
-  const getSlotBooking = (courtId: string, date: string, hour: number): Booking | undefined => {
-    return bookings.find(b => 
-      b.courtId === courtId &&
-      b.date === date &&
-      b.startHour === hour &&
-      b.status !== 'cancelled'
+  const getSlotBooking = (
+    courtId: string,
+    date: string,
+    hour: number,
+  ): Booking | undefined => {
+    return bookings.find(
+      (b) =>
+        b.courtId === courtId &&
+        b.date === date &&
+        b.startHour === hour &&
+        b.status !== 'cancelled',
     );
   };
 
-  // Add booking with STRICT 2-PER-DAY LIMIT
   const addBooking = ({
     courtId,
     clientName,
@@ -196,38 +224,54 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     date,
     startHour,
     notes,
-  }: AddBookingParams): { success: boolean; message: string; booking?: Booking } => {
-    const court = courts.find(c => c.id === courtId);
+  }: AddBookingParams): {
+    success: boolean;
+    message: string;
+    booking?: Booking;
+  } => {
+    const court = courts.find((c) => c.id === courtId);
     if (!court) {
       return { success: false, message: 'Quadra não encontrada.' };
     }
 
     if (!court.isActive) {
-      return { success: false, message: 'Esta quadra está temporariamente em manutenção.' };
+      return {
+        success: false,
+        message: 'Esta quadra está temporariamente em manutenção.',
+      };
     }
 
     if (!clientName.trim() || clientName.trim().length < 3) {
-      return { success: false, message: 'Por favor, informe seu nome completo.' };
+      return {
+        success: false,
+        message: 'Por favor, informe seu nome completo.',
+      };
     }
 
     const digits = cleanPhone(clientPhone);
     if (digits.length < 10) {
-      return { success: false, message: 'Por favor, informe um telefone válido com DDD.' };
+      return {
+        success: false,
+        message: 'Por favor, informe um telefone válido com DDD.',
+      };
     }
 
-    // Check if slot is already occupied
-    const isOccupied = bookings.some(b => 
-      b.courtId === courtId &&
-      b.date === date &&
-      b.startHour === startHour &&
-      b.status !== 'cancelled'
+    const isOccupied = bookings.some(
+      (b) =>
+        b.courtId === courtId &&
+        b.date === date &&
+        b.startHour === startHour &&
+        b.status !== 'cancelled',
     );
 
     if (isOccupied) {
-      return { success: false, message: 'Este horário acabou de ser reservado. Por favor, escolha outro horário.' };
+      return {
+        success: false,
+        message:
+          'Este horário acabou de ser reservado. Por favor, escolha outro horário.',
+      };
     }
 
-    // STRICT RULE: Max 2 bookings per day per client!
     const activeCountForDay = getClientBookingsCountForDay(clientPhone, date);
     if (activeCountForDay >= 2) {
       return {
@@ -252,9 +296,8 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       notes: notes?.trim() || undefined,
     };
 
-    setBookings(prev => [newBooking, ...prev]);
+    setBookings((prev) => [newBooking, ...prev]);
 
-    // Save client profile for convenience
     setClientProfileState({
       name: clientName.trim(),
       phone: clientPhone.trim(),
@@ -267,67 +310,84 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   };
 
-  // Cancel booking
   const cancelBooking = (bookingId: string, reason?: string) => {
-    const exists = bookings.find(b => b.id === bookingId);
+    const exists = bookings.find((b) => b.id === bookingId);
     if (!exists) {
       return { success: false, message: 'Agendamento não encontrado.' };
     }
 
-    setBookings(prev =>
-      prev.map(b => (b.id === bookingId ? { ...b, status: 'cancelled', notes: reason ? `${b.notes ? b.notes + ' - ' : ''}Cancelado: ${reason}` : b.notes } : b))
+    setBookings((prev) =>
+      prev.map((b) =>
+        b.id === bookingId
+          ? {
+              ...b,
+              status: 'cancelled',
+              notes: reason
+                ? `${b.notes ? b.notes + ' - ' : ''}Cancelado: ${reason}`
+                : b.notes,
+            }
+          : b,
+      ),
     );
 
     return { success: true, message: 'Agendamento cancelado com sucesso.' };
   };
 
   const completeBooking = (bookingId: string) => {
-    setBookings(prev =>
-      prev.map(b => (b.id === bookingId ? { ...b, status: 'completed', paymentStatus: 'paid' } : b))
+    setBookings((prev) =>
+      prev.map((b) =>
+        b.id === bookingId
+          ? { ...b, status: 'completed', paymentStatus: 'paid' }
+          : b,
+      ),
     );
   };
 
-  // Court operations
   const addCourt = (courtData: Omit<Court, 'id'>): Court => {
     const newCourt: Court = {
       ...courtData,
       id: `court-${Date.now()}`,
     };
-    setCourts(prev => [...prev, newCourt]);
+    setCourts((prev) => [...prev, newCourt]);
     return newCourt;
   };
 
   const updateCourt = (courtId: string, updates: Partial<Court>) => {
-    setCourts(prev =>
-      prev.map(c => (c.id === courtId ? { ...c, ...updates } : c))
+    setCourts((prev) =>
+      prev.map((c) => (c.id === courtId ? { ...c, ...updates } : c)),
     );
   };
 
   const deleteCourt = (courtId: string) => {
     const hasActiveBookings = bookings.some(
-      b => b.courtId === courtId && b.status === 'confirmed'
+      (b) => b.courtId === courtId && b.status === 'confirmed',
     );
 
     if (hasActiveBookings) {
       return {
         success: false,
-        message: 'Não é possível excluir esta quadra pois existem agendamentos ativos vinculados a ela.',
+        message:
+          'Não é possível excluir esta quadra pois existem agendamentos ativos vinculados a ela.',
       };
     }
 
-    setCourts(prev => prev.filter(c => c.id !== courtId));
+    setCourts((prev) => prev.filter((c) => c.id !== courtId));
     return { success: true, message: 'Quadra removida com sucesso.' };
   };
 
   const toggleCourtStatus = (courtId: string) => {
-    setCourts(prev =>
-      prev.map(c => (c.id === courtId ? { ...c, isActive: !c.isActive } : c))
+    setCourts((prev) =>
+      prev.map((c) => (c.id === courtId ? { ...c, isActive: !c.isActive } : c)),
     );
   };
 
-  // Owner block slot
-  const blockSlot = (courtId: string, date: string, startHour: number, reason: string) => {
-    const court = courts.find(c => c.id === courtId);
+  const blockSlot = (
+    courtId: string,
+    date: string,
+    startHour: number,
+    reason: string,
+  ) => {
+    const court = courts.find((c) => c.id === courtId);
     if (!court) return { success: false, message: 'Quadra não encontrada' };
 
     const newBlock: Booking = {
@@ -346,15 +406,14 @@ export const TennisProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       blockedReason: reason || 'Manutenção programada da quadra',
     };
 
-    setBookings(prev => [newBlock, ...prev]);
+    setBookings((prev) => [newBlock, ...prev]);
     return { success: true, message: 'Horário bloqueado com sucesso.' };
   };
 
   const unblockSlot = (bookingId: string) => {
-    setBookings(prev => prev.filter(b => b.id !== bookingId));
+    setBookings((prev) => prev.filter((b) => b.id !== bookingId));
   };
 
-  // Reset demo data
   const resetToDefaultData = () => {
     setCourts(INITIAL_COURTS);
     setBookings(generateInitialBookings());

@@ -3,45 +3,43 @@ import { TennisProvider, useTennis } from './context/TennisContext';
 import { Header } from './components/layout/Header';
 import { MobileShell } from './components/layout/MobileShell';
 
-// Client Views
 import { ClientBookingView } from './components/client/ClientBookingView';
 import { ClientCourtCatalog } from './components/client/ClientCourtCatalog';
 import { ClientMyBookings } from './components/client/ClientMyBookings';
 import { ClientRulesView } from './components/client/ClientRulesView';
 
-// Owner Views
 import { OwnerLoginView } from './components/owner/OwnerLoginView';
 import { OwnerDashboardView } from './components/owner/OwnerDashboardView';
 import { OwnerCourtsManager } from './components/owner/OwnerCourtsManager';
 import { OwnerReportsView } from './components/owner/OwnerReportsView';
 import { OwnerScheduleGrid } from './components/owner/OwnerScheduleGrid';
 
-// Icons
-import { 
-  Calendar, 
-  Layers, 
-  Ticket, 
-  BookOpen, 
-  LayoutDashboard, 
-  FileText, 
+import {
+  Calendar,
+  Layers,
+  Ticket,
+  BookOpen,
+  LayoutDashboard,
+  FileText,
   CalendarDays,
-  Plus
+  Plus,
 } from 'lucide-react';
 
 function TennisAppContent() {
   const { currentRole, isOwnerLoggedIn, bookings, clientProfile } = useTennis();
 
-  // Navigation tab states
   const [clientTab, setClientTab] = useState<string>('book');
   const [ownerTab, setOwnerTab] = useState<string>('dashboard');
-  const [isAddCourtModalOpen, setIsAddCourtModalOpen] = useState<boolean>(false);
+  const [isAddCourtModalOpen, setIsAddCourtModalOpen] =
+    useState<boolean>(false);
 
-  // Active bookings count for badge
   const clientActiveCount = clientProfile?.phone
-    ? bookings.filter(b => b.clientPhone === clientProfile.phone && b.status === 'confirmed').length
+    ? bookings.filter(
+        (b) =>
+          b.clientPhone === clientProfile.phone && b.status === 'confirmed',
+      ).length
     : undefined;
 
-  // Client tabs configuration
   const clientTabs = [
     {
       id: 'book',
@@ -66,7 +64,6 @@ function TennisAppContent() {
     },
   ];
 
-  // Owner tabs configuration
   const ownerTabs = [
     {
       id: 'dashboard',
@@ -90,7 +87,6 @@ function TennisAppContent() {
     },
   ];
 
-  // Helper when clicking "Agendar nesta quadra" from catalog
   const handleSelectCourtFromCatalog = (courtId: string) => {
     setClientTab('book');
   };
@@ -126,41 +122,38 @@ function TennisAppContent() {
 
           {clientTab === 'rules' && <ClientRulesView />}
         </MobileShell>
+      ) : !isOwnerLoggedIn ? (
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
+          <OwnerLoginView />
+        </main>
       ) : (
-        /* Owner Role */
-        !isOwnerLoggedIn ? (
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
-            <OwnerLoginView />
-          </main>
-        ) : (
-          <MobileShell
-            activeTab={ownerTab}
-            onTabChange={setOwnerTab}
-            tabs={ownerTabs}
-            title="🛡️ Gestão AceCourt"
-          >
-            {ownerTab === 'dashboard' && (
-              <OwnerDashboardView
-                onNavigateTab={setOwnerTab}
-                onOpenAddCourtModal={() => {
-                  setOwnerTab('courts');
-                  setIsAddCourtModalOpen(true);
-                }}
-              />
-            )}
+        <MobileShell
+          activeTab={ownerTab}
+          onTabChange={setOwnerTab}
+          tabs={ownerTabs}
+          title="🛡️ Gestão AceCourt"
+        >
+          {ownerTab === 'dashboard' && (
+            <OwnerDashboardView
+              onNavigateTab={setOwnerTab}
+              onOpenAddCourtModal={() => {
+                setOwnerTab('courts');
+                setIsAddCourtModalOpen(true);
+              }}
+            />
+          )}
 
-            {ownerTab === 'courts' && (
-              <OwnerCourtsManager
-                isAddModalOpen={isAddCourtModalOpen}
-                onCloseAddModal={() => setIsAddCourtModalOpen(false)}
-              />
-            )}
+          {ownerTab === 'courts' && (
+            <OwnerCourtsManager
+              isAddModalOpen={isAddCourtModalOpen}
+              onCloseAddModal={() => setIsAddCourtModalOpen(false)}
+            />
+          )}
 
-            {ownerTab === 'schedule' && <OwnerScheduleGrid />}
+          {ownerTab === 'schedule' && <OwnerScheduleGrid />}
 
-            {ownerTab === 'reports' && <OwnerReportsView />}
-          </MobileShell>
-        )
+          {ownerTab === 'reports' && <OwnerReportsView />}
+        </MobileShell>
       )}
     </div>
   );

@@ -1,55 +1,55 @@
 import React, { useState, useMemo } from 'react';
 import { useTennis } from '../../context/TennisContext';
 import { Booking, BookingStatus } from '../../types/tennis';
-import { 
-  formatCurrency, 
-  formatDateBR, 
-  formatSlotLabel, 
-  formatPhone, 
-  getTodayDateString 
+import {
+  formatCurrency,
+  formatDateBR,
+  formatSlotLabel,
+  formatPhone,
+  getTodayDateString,
 } from '../../utils/dateUtils';
 import { ReceiptModal } from '../shared/ReceiptModal';
-import { 
-  FileText, 
-  Download, 
-  Printer, 
-  Filter, 
-  TrendingUp, 
-  DollarSign, 
-  Calendar, 
-  Clock, 
-  Users, 
-  CheckCircle, 
-  XCircle, 
+import {
+  FileText,
+  Download,
+  Printer,
+  Filter,
+  TrendingUp,
+  DollarSign,
+  Calendar,
+  Clock,
+  Users,
+  CheckCircle,
+  XCircle,
   Search,
   Sparkles,
-  Award
+  Award,
 } from 'lucide-react';
 
 export const OwnerReportsView: React.FC = () => {
   const { courts, bookings, completeBooking, cancelBooking } = useTennis();
 
-  // Filters
-  const [periodFilter, setPeriodFilter] = useState<'today' | '7days' | '30days' | 'all' | 'custom'>('all');
+  const [periodFilter, setPeriodFilter] = useState<
+    'today' | '7days' | '30days' | 'all' | 'custom'
+  >('all');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
   const [courtFilter, setCourtFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<BookingStatus | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<BookingStatus | 'all'>(
+    'all',
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedReceiptBooking, setSelectedReceiptBooking] = useState<Booking | null>(null);
+  const [selectedReceiptBooking, setSelectedReceiptBooking] =
+    useState<Booking | null>(null);
 
   const today = getTodayDateString();
 
-  // Filtered bookings
   const filteredBookings = useMemo(() => {
-    return bookings.filter(b => {
-      // Status filter
+    return bookings.filter((b) => {
       if (statusFilter !== 'all' && b.status !== statusFilter) return false;
 
-      // Court filter
       if (courtFilter !== 'all' && b.courtId !== courtFilter) return false;
 
-      // Search query (client name or phone)
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchName = b.clientName.toLowerCase().includes(q);
@@ -58,7 +58,6 @@ export const OwnerReportsView: React.FC = () => {
         if (!matchName && !matchPhone && !matchCourt) return false;
       }
 
-      // Period filter
       if (periodFilter === 'today') {
         return b.date === today;
       } else if (periodFilter === '7days') {
@@ -77,45 +76,72 @@ export const OwnerReportsView: React.FC = () => {
         return true;
       }
 
-      return true; // 'all'
+      return true;
     });
-  }, [bookings, periodFilter, customStart, customEnd, courtFilter, statusFilter, searchQuery, today]);
+  }, [
+    bookings,
+    periodFilter,
+    customStart,
+    customEnd,
+    courtFilter,
+    statusFilter,
+    searchQuery,
+    today,
+  ]);
 
-  // Aggregate Metrics
-  const validBookings = filteredBookings.filter(b => b.status !== 'cancelled' && b.status !== 'blocked');
+  const validBookings = filteredBookings.filter(
+    (b) => b.status !== 'cancelled' && b.status !== 'blocked',
+  );
   const totalRevenue = validBookings.reduce((sum, b) => sum + b.totalPrice, 0);
   const totalHours = validBookings.length;
-  const averageTicket = validBookings.length > 0 ? Math.round(totalRevenue / validBookings.length) : 0;
-  
-  const cancelledCount = filteredBookings.filter(b => b.status === 'cancelled').length;
-  const cancellationRate = filteredBookings.length > 0
-    ? Math.round((cancelledCount / filteredBookings.length) * 100)
-    : 0;
+  const averageTicket =
+    validBookings.length > 0
+      ? Math.round(totalRevenue / validBookings.length)
+      : 0;
 
-  // Revenue & bookings by Court
+  const cancelledCount = filteredBookings.filter(
+    (b) => b.status === 'cancelled',
+  ).length;
+  const cancellationRate =
+    filteredBookings.length > 0
+      ? Math.round((cancelledCount / filteredBookings.length) * 100)
+      : 0;
+
   const courtBreakdown = useMemo(() => {
-    return courts.map(court => {
-      const courtBookings = validBookings.filter(b => b.courtId === court.id);
-      const revenue = courtBookings.reduce((sum, b) => sum + b.totalPrice, 0);
-      const share = totalRevenue > 0 ? Math.round((revenue / totalRevenue) * 100) : 0;
-      return {
-        id: court.id,
-        name: court.name,
-        surface: court.surface,
-        bookingsCount: courtBookings.length,
-        revenue,
-        share,
-      };
-    }).sort((a, b) => b.revenue - a.revenue);
+    return courts
+      .map((court) => {
+        const courtBookings = validBookings.filter(
+          (b) => b.courtId === court.id,
+        );
+        const revenue = courtBookings.reduce((sum, b) => sum + b.totalPrice, 0);
+        const share =
+          totalRevenue > 0 ? Math.round((revenue / totalRevenue) * 100) : 0;
+        return {
+          id: court.id,
+          name: court.name,
+          surface: court.surface,
+          bookingsCount: courtBookings.length,
+          revenue,
+          share,
+        };
+      })
+      .sort((a, b) => b.revenue - a.revenue);
   }, [courts, validBookings, totalRevenue]);
 
-  // Top clients ranking
   const topClients = useMemo(() => {
-    const clientMap = new Map<string, { name: string; phone: string; count: number; spent: number }>();
+    const clientMap = new Map<
+      string,
+      { name: string; phone: string; count: number; spent: number }
+    >();
 
-    validBookings.forEach(b => {
+    validBookings.forEach((b) => {
       const key = b.clientPhone;
-      const current = clientMap.get(key) || { name: b.clientName, phone: b.clientPhone, count: 0, spent: 0 };
+      const current = clientMap.get(key) || {
+        name: b.clientName,
+        phone: b.clientPhone,
+        count: 0,
+        spent: 0,
+      };
       current.count += 1;
       current.spent += b.totalPrice;
       clientMap.set(key, current);
@@ -126,7 +152,6 @@ export const OwnerReportsView: React.FC = () => {
       .slice(0, 5);
   }, [validBookings]);
 
-  // CSV Export
   const handleExportCSV = () => {
     const headers = [
       'ID Reserva',
@@ -141,7 +166,7 @@ export const OwnerReportsView: React.FC = () => {
       'Observacoes',
     ];
 
-    const rows = filteredBookings.map(b => [
+    const rows = filteredBookings.map((b) => [
       b.id,
       formatDateBR(b.date),
       formatSlotLabel(b.startHour, b.endHour),
@@ -155,8 +180,8 @@ export const OwnerReportsView: React.FC = () => {
     ]);
 
     const csvContent =
-      '\uFEFF' + // UTF-8 BOM for Excel compatibility
-      [headers.join(';'), ...rows.map(r => r.join(';'))].join('\r\n');
+      '\uFEFF' +
+      [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\r\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -174,7 +199,6 @@ export const OwnerReportsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Title & Action Buttons */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
         <div>
           <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
@@ -184,7 +208,8 @@ export const OwnerReportsView: React.FC = () => {
             Relatório de Locações & Faturamento
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            Análise detalhada de horários ocupados, receita gerada, cancelamentos e clientes mais ativos.
+            Análise detalhada de horários ocupados, receita gerada,
+            cancelamentos e clientes mais ativos.
           </p>
         </div>
 
@@ -209,11 +234,12 @@ export const OwnerReportsView: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Faturamento no Período</span>
+            <span className="text-xs font-semibold text-slate-400">
+              Faturamento no Período
+            </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
               <DollarSign className="w-4 h-4" />
             </div>
@@ -228,7 +254,9 @@ export const OwnerReportsView: React.FC = () => {
 
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Total de Horas Jogadas</span>
+            <span className="text-xs font-semibold text-slate-400">
+              Total de Horas Jogadas
+            </span>
             <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
               <Clock className="w-4 h-4" />
             </div>
@@ -243,7 +271,9 @@ export const OwnerReportsView: React.FC = () => {
 
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Ticket Médio</span>
+            <span className="text-xs font-semibold text-slate-400">
+              Ticket Médio
+            </span>
             <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
             </div>
@@ -258,7 +288,9 @@ export const OwnerReportsView: React.FC = () => {
 
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Taxa de Cancelamentos</span>
+            <span className="text-xs font-semibold text-slate-400">
+              Taxa de Cancelamentos
+            </span>
             <div className="w-8 h-8 rounded-xl bg-red-500/10 text-red-400 flex items-center justify-center">
               <XCircle className="w-4 h-4" />
             </div>
@@ -272,9 +304,7 @@ export const OwnerReportsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Visual Analytics Grid: Courts Ranking & Top Clients */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Court Occupancy & Revenue Breakdown */}
         <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
             <Award className="w-5 h-5 text-amber-400" />
@@ -282,20 +312,28 @@ export const OwnerReportsView: React.FC = () => {
           </h3>
 
           <div className="space-y-3.5">
-            {courtBreakdown.map(c => (
-              <div key={c.id} className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+            {courtBreakdown.map((c) => (
+              <div
+                key={c.id}
+                className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80"
+              >
                 <div className="flex items-center justify-between text-xs mb-1.5">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-white">{c.name}</span>
-                    <span className="text-[10px] text-slate-400 capitalize">({c.surface})</span>
+                    <span className="text-[10px] text-slate-400 capitalize">
+                      ({c.surface})
+                    </span>
                   </div>
                   <div className="text-right">
-                    <span className="font-extrabold text-amber-400 mr-2">{formatCurrency(c.revenue)}</span>
-                    <span className="text-slate-400">({c.bookingsCount} locações)</span>
+                    <span className="font-extrabold text-amber-400 mr-2">
+                      {formatCurrency(c.revenue)}
+                    </span>
+                    <span className="text-slate-400">
+                      ({c.bookingsCount} locações)
+                    </span>
                   </div>
                 </div>
 
-                {/* Progress bar */}
                 <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
                   <div
                     className="bg-gradient-to-r from-amber-400 to-lime-400 h-full rounded-full transition-all duration-500"
@@ -307,7 +345,6 @@ export const OwnerReportsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Top Active Clients */}
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
             <Users className="w-5 h-5 text-amber-400" />
@@ -315,24 +352,37 @@ export const OwnerReportsView: React.FC = () => {
           </h3>
 
           {topClients.length === 0 ? (
-            <p className="text-xs text-slate-500 italic">Nenhum dado no período.</p>
+            <p className="text-xs text-slate-500 italic">
+              Nenhum dado no período.
+            </p>
           ) : (
             <div className="space-y-3">
               {topClients.map((client, idx) => (
-                <div key={idx} className="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between">
+                <div
+                  key={idx}
+                  className="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between"
+                >
                   <div className="flex items-center gap-2.5">
                     <span className="w-6 h-6 rounded-full bg-amber-400/20 text-amber-300 font-bold text-xs flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
                     <div>
-                      <h4 className="font-bold text-xs text-white truncate max-w-[130px]">{client.name}</h4>
-                      <p className="text-[10px] text-slate-400">{formatPhone(client.phone)}</p>
+                      <h4 className="font-bold text-xs text-white truncate max-w-[130px]">
+                        {client.name}
+                      </h4>
+                      <p className="text-[10px] text-slate-400">
+                        {formatPhone(client.phone)}
+                      </p>
                     </div>
                   </div>
 
                   <div className="text-right">
-                    <span className="text-xs font-bold text-emerald-400 block">{formatCurrency(client.spent)}</span>
-                    <span className="text-[10px] text-slate-400">{client.count} reservas</span>
+                    <span className="text-xs font-bold text-emerald-400 block">
+                      {formatCurrency(client.spent)}
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {client.count} reservas
+                    </span>
                   </div>
                 </div>
               ))}
@@ -341,12 +391,13 @@ export const OwnerReportsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Filter Bar */}
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
             <Filter className="w-4 h-4 text-amber-400" />
-            <span>Filtros do Relatório ({filteredBookings.length} encontrados)</span>
+            <span>
+              Filtros do Relatório ({filteredBookings.length} encontrados)
+            </span>
           </h3>
 
           <div className="relative w-48 sm:w-64">
@@ -354,7 +405,7 @@ export const OwnerReportsView: React.FC = () => {
               type="text"
               placeholder="Buscar cliente ou quadra..."
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
             />
             <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-slate-500" />
@@ -362,12 +413,13 @@ export const OwnerReportsView: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* Period selector */}
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">Período</label>
+            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+              Período
+            </label>
             <select
               value={periodFilter}
-              onChange={e => setPeriodFilter(e.target.value as any)}
+              onChange={(e) => setPeriodFilter(e.target.value as any)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
             >
               <option value="all">Todo o Histórico</option>
@@ -378,27 +430,31 @@ export const OwnerReportsView: React.FC = () => {
             </select>
           </div>
 
-          {/* Court selector */}
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">Quadra</label>
+            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+              Quadra
+            </label>
             <select
               value={courtFilter}
-              onChange={e => setCourtFilter(e.target.value)}
+              onChange={(e) => setCourtFilter(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
             >
               <option value="all">Todas as Quadras</option>
-              {courts.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+              {courts.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
               ))}
             </select>
           </div>
 
-          {/* Status selector */}
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">Status</label>
+            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+              Status
+            </label>
             <select
               value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value as any)}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400"
             >
               <option value="all">Todos os Status</option>
@@ -410,24 +466,27 @@ export const OwnerReportsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Custom date range inputs */}
         {periodFilter === 'custom' && (
           <div className="grid grid-cols-2 gap-3 pt-2">
             <div>
-              <label className="block text-[10px] text-slate-500 mb-1">Data Inicial</label>
+              <label className="block text-[10px] text-slate-500 mb-1">
+                Data Inicial
+              </label>
               <input
                 type="date"
                 value={customStart}
-                onChange={e => setCustomStart(e.target.value)}
+                onChange={(e) => setCustomStart(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
               />
             </div>
             <div>
-              <label className="block text-[10px] text-slate-500 mb-1">Data Final</label>
+              <label className="block text-[10px] text-slate-500 mb-1">
+                Data Final
+              </label>
               <input
                 type="date"
                 value={customEnd}
-                onChange={e => setCustomEnd(e.target.value)}
+                onChange={(e) => setCustomEnd(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
               />
             </div>
@@ -435,7 +494,6 @@ export const OwnerReportsView: React.FC = () => {
         )}
       </div>
 
-      {/* Bookings Table */}
       <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
@@ -453,20 +511,30 @@ export const OwnerReportsView: React.FC = () => {
             <tbody className="divide-y divide-slate-800/60 text-slate-200">
               {filteredBookings.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500 italic">
+                  <td
+                    colSpan={7}
+                    className="py-8 text-center text-slate-500 italic"
+                  >
                     Nenhum agendamento atende aos filtros selecionados.
                   </td>
                 </tr>
               ) : (
-                filteredBookings.map(b => (
-                  <tr key={b.id} className="hover:bg-slate-800/40 transition-colors">
+                filteredBookings.map((b) => (
+                  <tr
+                    key={b.id}
+                    className="hover:bg-slate-800/40 transition-colors"
+                  >
                     <td className="py-3.5 px-4 font-mono font-bold text-slate-400">
                       #{b.id.slice(-6).toUpperCase()}
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <p className="font-semibold text-white">{formatDateBR(b.date)}</p>
-                      <p className="text-[11px] text-slate-400">{formatSlotLabel(b.startHour, b.endHour)}</p>
+                      <p className="font-semibold text-white">
+                        {formatDateBR(b.date)}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {formatSlotLabel(b.startHour, b.endHour)}
+                      </p>
                     </td>
 
                     <td className="py-3.5 px-4 font-medium text-lime-300">
@@ -475,7 +543,9 @@ export const OwnerReportsView: React.FC = () => {
 
                     <td className="py-3.5 px-4">
                       <p className="font-semibold text-white">{b.clientName}</p>
-                      <p className="text-[11px] text-slate-400">{formatPhone(b.clientPhone)}</p>
+                      <p className="text-[11px] text-slate-400">
+                        {formatPhone(b.clientPhone)}
+                      </p>
                     </td>
 
                     <td className="py-3.5 px-4 font-bold text-white">
@@ -483,22 +553,24 @@ export const OwnerReportsView: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        b.status === 'confirmed'
-                          ? 'bg-lime-400/20 text-lime-300'
-                          : b.status === 'completed'
-                          ? 'bg-blue-400/20 text-blue-300'
-                          : b.status === 'blocked'
-                          ? 'bg-amber-400/20 text-amber-300'
-                          : 'bg-red-500/20 text-red-300'
-                      }`}>
+                      <span
+                        className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          b.status === 'confirmed'
+                            ? 'bg-lime-400/20 text-lime-300'
+                            : b.status === 'completed'
+                              ? 'bg-blue-400/20 text-blue-300'
+                              : b.status === 'blocked'
+                                ? 'bg-amber-400/20 text-amber-300'
+                                : 'bg-red-500/20 text-red-300'
+                        }`}
+                      >
                         {b.status === 'confirmed'
                           ? 'Confirmado'
                           : b.status === 'completed'
-                          ? 'Concluído'
-                          : b.status === 'blocked'
-                          ? 'Bloqueio'
-                          : 'Cancelado'}
+                            ? 'Concluído'
+                            : b.status === 'blocked'
+                              ? 'Bloqueio'
+                              : 'Cancelado'}
                       </span>
                     </td>
 
@@ -524,7 +596,12 @@ export const OwnerReportsView: React.FC = () => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => cancelBooking(b.id, 'Cancelado pelo proprietário')}
+                              onClick={() =>
+                                cancelBooking(
+                                  b.id,
+                                  'Cancelado pelo proprietário',
+                                )
+                              }
                               className="px-2 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 text-[11px] font-semibold"
                             >
                               Cancelar
@@ -541,11 +618,10 @@ export const OwnerReportsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Voucher Modal */}
       {selectedReceiptBooking && (
         <ReceiptModal
           booking={selectedReceiptBooking}
-          court={courts.find(c => c.id === selectedReceiptBooking.courtId)}
+          court={courts.find((c) => c.id === selectedReceiptBooking.courtId)}
           onClose={() => setSelectedReceiptBooking(null)}
         />
       )}

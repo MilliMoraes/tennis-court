@@ -68,7 +68,6 @@ Future<void> main() async {
   final db = await connect();
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080);
   print('AceCourt API: http://127.0.0.1:8080');
-  // Uma conexão independente para a fila, evitando interferir nas transações de reservas.
   if ([
     'ACECOURT_WA_TOKEN',
     'ACECOURT_WA_PHONE_ID',
@@ -176,7 +175,6 @@ Future<void> expire(Connection db) async {
 Future<void> respond(HttpRequest req, Connection db) async {
   final res = req.response;
   res.headers.contentType = ContentType.json;
-  // Servidor apenas em loopback para desenvolvimento local.
   res.headers.set('Access-Control-Allow-Origin', '*');
   res.headers.set(
     'Access-Control-Allow-Headers',
@@ -484,14 +482,11 @@ Future<void> respond(HttpRequest req, Connection db) async {
       return;
     }
 
-// Módulo de pg simulado.
     if (path == '/pagamentos' && method == 'POST') {
       final b = await body(req);
       final rid = idOf(b['reservaId']);
       final tel = phone(b['telefone']);
-      final codigo = requiredText(
-        b['codigo'], 'código de acesso', 200,
-      );
+      final codigo = requiredText(b['codigo'], 'código de acesso', 200);
       final metodo = str(b['metodo']);
 
       if (!ConfigPagamento.metodoValido(metodo)) {
@@ -515,25 +510,17 @@ Future<void> respond(HttpRequest req, Connection db) async {
               AND h.inicio > now()
             FOR UPDATE OF r
           '''),
-          parameters: {
-            'id': rid,
-            'tel': tel,
-            'codigo': codigo,
-          },
+          parameters: {'id': rid, 'tel': tel, 'codigo': codigo},
         );
 
         if (reservas.isEmpty) {
-          throw ApiError(
-            404, 'Reserva não encontrada ou expirada.',
-          );
+          throw ApiError(404, 'Reserva não encontrada ou expirada.');
         }
 
         final reserva = reservas.single;
 
         if (reserva[1] != 'pendente') {
-          throw ApiError(
-            409, 'A reserva não está pendente.',
-          );
+          throw ApiError(409, 'A reserva não está pendente.');
         }
 
         final valor = int.parse(str(reserva[2]));
@@ -588,10 +575,7 @@ Future<void> respond(HttpRequest req, Connection db) async {
             )
             VALUES (@id, @tipo, 'sistema')
           '''),
-          parameters: {
-            'id': rid,
-            'tipo': 'pagamento_${pagamento.status}',
-          },
+          parameters: {'id': rid, 'tipo': 'pagamento_${pagamento.status}'},
         );
 
         return {
@@ -629,8 +613,6 @@ Future<void> respond(HttpRequest req, Connection db) async {
       return;
     }
 
-
-    // logs e auditoria do proprietário
     if (path == '/proprietario/auditoria' && method == 'GET') {
       final pid = await owner(req, db);
 
@@ -691,7 +673,6 @@ Future<void> respond(HttpRequest req, Connection db) async {
   }
 }
 
-// Só envia depois de a integração de pagamento confirmar a reserva e aprovar o pagamento.
 Future<void> sendConfirmations(Connection db) async {
   await expire(db);
   final rs = await db.execute(
@@ -701,7 +682,6 @@ Future<void> sendConfirmations(Connection db) async {
     final id = idOf(r[0]);
     final code = str(r[1]);
     final to = '55${phone(r[2])}';
-    // Marcar antes de tentar evita reenvios automáticos ambíguos se houver timeout.
     final claimed = await db.execute(
       Sql.named(
         "UPDATE acecourt_confirmacoes SET status_envio='falhou' WHERE reserva_id=@id AND status_envio='pendente' RETURNING reserva_id",
