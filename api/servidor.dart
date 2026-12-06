@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:postgres/postgres.dart';
+import 'pagamentos.dart';
 
 final env = Platform.environment;
 final rng = Random.secure();
@@ -482,6 +483,135 @@ Future<void> respond(HttpRequest req, Connection db) async {
       json(res, created, 201);
       return;
     }
+
+// Módulo de pg simulado.
+    if (path == '/pagamentos' && method == 'POST') {
+      final b = await body(req);
+      final rid = idOf(b['reservaId']);
+      final tel = phone(b['telefone']);
+      final codigo = requiredText(
+        b['codigo'], 'código de acesso', 200,
+      );
+      final metodo = str(b['metodo']);
+
+      if (!ConfigPagamento.metodoValido(metodo)) {
+        throw ApiError(400, 'Método de pagamento inválido.');
+      }
+
+      await expire(db);
+
+      final resultado = await db.runTx((tx) async {
+        final reservas = await tx.execute(
+          Sql.named('''
+            SELECT r.id, r.status, q.valor_hora_centavos
+            FROM reservas r
+            JOIN horarios h ON h.id = r.horario_id
+            JOIN quadras q ON q.id = h.quadra_id
+            WHERE r.id = @id
+              AND r.telefone_normalizado = @tel
+              AND r.hash_codigo_acesso =
+                  encode(digest(@codigo, 'sha256'), 'hex')
+              AND r.expira_em > now()
+              AND h.inicio > now()
+            FOR UPDATE OF r
+          '''),
+          parameters: {
+            'id': rid,
+            'tel': tel,
+            'codigo': codigo,
+          },
+        );
+
+        if (reservas.isEmpty) {
+          throw ApiError(
+            404, 'Reserva não encontrada ou expirada.',
+          );
+        }
+
+        final reserva = reservas.single;
+
+        if (reserva[1] != 'pendente') {
+          throw ApiError(
+            409, 'A reserva não está pendente.',
+          );
+        }
+
+        final valor = int.parse(str(reserva[2]));
+
+        final pagamento = ServicoPagamento.processar(
+          metodo: metodo,
+          valorCentavos: valor,
+          simularAprovacao: b['simularAprovacao'] == true,
+        );
+
+        final registros = await tx.execute(
+          Sql.named('''
+            INSERT INTO pagamentos (
+              reserva_id,
+              metodo,
+              valor_centavos,
+              status,
+              referencia_externa,
+              confirmado_em
+            )
+            VALUES (
+              @id, @metodo, @valor, @status, @referencia,
+              CASE WHEN @status = 'aprovado'
+                   THEN now() ELSE NULL END
+            )
+            RETURNING id
+          '''),
+          parameters: {
+            'id': rid,
+            'metodo': metodo,
+            'valor': valor,
+            'status': pagamento.status,
+            'referencia': pagamento.referencia,
+          },
+        );
+
+        if (pagamento.status == 'aprovado') {
+          await tx.execute(
+            Sql.named('''
+              UPDATE reservas
+              SET status = 'confirmada'
+              WHERE id = @id
+            '''),
+            parameters: {'id': rid},
+          );
+        }
+
+        await tx.execute(
+          Sql.named('''
+            INSERT INTO eventos_reserva (
+              reserva_id, tipo, origem
+            )
+            VALUES (@id, @tipo, 'sistema')
+          '''),
+          parameters: {
+            'id': rid,
+            'tipo': 'pagamento_${pagamento.status}',
+          },
+        );
+
+        return {
+          'id': str(registros.single[0]),
+          'reservaId': str(rid),
+          'metodo': metodo,
+          'valorCentavos': valor,
+          'status': pagamento.status,
+          'referencia': pagamento.referencia,
+          'simulado': true,
+          'statusReserva': pagamento.status == 'aprovado'
+              ? 'confirmada'
+              : 'pendente',
+        };
+      });
+
+      json(res, resultado, 201);
+      return;
+    }
+
     if (path == '/reservas/consulta' && method == 'POST') {
       await expire(db);
       final b = await body(req);
@@ -498,6 +628,36 @@ Future<void> respond(HttpRequest req, Connection db) async {
       json(res, row(rs.first));
       return;
     }
+
+
+    // logs e auditoria do proprietário
+    if (path == '/proprietario/auditoria' && method == 'GET') {
+      final pid = await owner(req, db);
+
+      final registros = await db.execute(
+        Sql.named('''
+          SELECT
+            e.id,
+            e.reserva_id,
+            e.tipo,
+            e.ocorrido_em,
+            e.origem,
+            q.nome AS quadra
+          FROM eventos_reserva e
+          JOIN reservas r ON r.id = e.reserva_id
+          JOIN horarios h ON h.id = r.horario_id
+          JOIN quadras q ON q.id = h.quadra_id
+          WHERE q.proprietario_id = @pid
+          ORDER BY e.ocorrido_em DESC, e.id DESC
+          LIMIT 200
+        '''),
+        parameters: {'pid': pid},
+      );
+
+      json(res, registros.map(row).toList());
+      return;
+    }
+
     if (path == '/proprietario/reservas' && method == 'GET') {
       await expire(db);
       final pid = await owner(req, db);
