@@ -1,8 +1,15 @@
 node_modules/
+
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
 build/
 dist/
 coverage/
+
 .DS_Store
 *.log
+
 .env*
 !.env.example
