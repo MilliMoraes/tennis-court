@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'checkout.dart';
@@ -10,9 +11,13 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
-const green = Color(0xff14513e);
-const cream = Color(0xfff5f7f1);
-const lime = Color(0xffd6ed92);
+const brandName = 'Quadra Livre';
+const green = Color(0xff336052);
+const background = Color(0xfff7f8f6);
+const ink = Color(0xff212b27);
+const muted = Color(0xff53635c);
+const line = Color(0xffdce4df);
+const softGreen = Color(0xffeaf1ed);
 const base = String.fromEnvironment(
   'ACECOURT_API',
   defaultValue: 'http://127.0.0.1:8080',
@@ -82,11 +87,6 @@ Widget field(
   ),
 );
 Widget panel(Widget child) => Card(
-  elevation: 0,
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(20),
-    side: const BorderSide(color: Color(0xffdce5db)),
-  ),
   child: Padding(padding: const EdgeInsets.all(22), child: child),
 );
 Widget photo(Json q, {double height = 160}) => SizedBox(
@@ -104,12 +104,12 @@ Widget photo(Json q, {double height = 160}) => SizedBox(
   ),
 );
 Widget placeholder() => const ColoredBox(
-  color: Color(0xffe2ebd9),
+  color: softGreen,
   child: Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.sports_tennis, size: 55, color: green),
+        Icon(Icons.sports_tennis, size: 34, color: green),
         SizedBox(height: 8),
         Text('Foto não disponível', style: TextStyle(color: green)),
       ],
@@ -124,28 +124,26 @@ Widget header(String t, String subtitle) => Column(
       style: const TextStyle(
         fontSize: 30,
         fontWeight: FontWeight.w800,
-        color: green,
+        color: ink,
       ),
     ),
     const SizedBox(height: 7),
-    Text(subtitle, style: const TextStyle(fontSize: 16, color: Colors.black54)),
+    Text(subtitle, style: const TextStyle(fontSize: 16, color: muted)),
     const SizedBox(height: 22),
   ],
 );
-Widget page(Widget child) => Center(
-  child: ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 1140),
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: child,
+Widget page(Widget child) => SafeArea(
+  child: SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(20, 28, 20, 40),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: SizedBox(width: double.infinity, child: child),
+      ),
     ),
   ),
 );
-AppBar bar(String t) => AppBar(
-  title: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)),
-  backgroundColor: green,
-  foregroundColor: Colors.white,
-);
+AppBar bar(String title) => AppBar(title: Text(title));
 void main() => runApp(const AceCourt());
 
 class AceCourt extends StatelessWidget {
@@ -153,21 +151,72 @@ class AceCourt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'AceCourt',
+    title: brandName,
     theme: ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: green),
-      scaffoldBackgroundColor: cream,
+      colorScheme: ColorScheme.fromSeed(seedColor: green).copyWith(
+        primary: green,
+        onPrimary: Colors.white,
+        primaryContainer: softGreen,
+        onPrimaryContainer: ink,
+        secondaryContainer: softGreen,
+        onSecondaryContainer: ink,
+        surface: Colors.white,
+        onSurface: ink,
+        onSurfaceVariant: muted,
+        outline: muted,
+        outlineVariant: line,
+      ),
+      scaffoldBackgroundColor: background,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.white,
+        foregroundColor: ink,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        titleTextStyle: TextStyle(
+          color: ink,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+        ),
+        shape: Border(bottom: BorderSide(color: line)),
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: line),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: line),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: green,
+          side: const BorderSide(color: line),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: green,
           foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 17),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       fontFamily: 'Arial',
@@ -181,95 +230,155 @@ class Home extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: bar('AceCourt'),
+    appBar: bar(brandName),
     body: page(
       LayoutBuilder(
         builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 720;
-          final lookup = _HomeAccess(
-            title: 'Já tem uma reserva?',
-            description: 'Consulte com seu telefone e código de acesso.',
-            icon: Icons.confirmation_number_outlined,
-            label: 'Consultar reserva',
-            onPressed: () => open(context, const Lookup()),
+          final wide = constraints.maxWidth >= 760;
+          final introduction = Padding(
+            padding: EdgeInsets.all(wide ? 40 : 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Reserve sua\nquadra de tênis.',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: wide ? 54 : 34,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: wide ? -2.4 : -1.2,
+                    height: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Escolha uma quadra e confira os horários livres.',
+                  style: TextStyle(
+                    color: Color(0xffd8e5de),
+                    fontSize: 16,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xffd7f68e),
+                    foregroundColor: const Color(0xff172c26),
+                  ),
+                  onPressed: () => open(context, const Catalog()),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: const Text('Encontrar quadras'),
+                ),
+              ],
+            ),
           );
-          final owner = _HomeAccess(
-            title: 'Área do proprietário',
-            description: 'Gerencie suas quadras, horários e reservas.',
-            icon: Icons.business_outlined,
-            label: 'Entrar ou criar conta',
-            onPressed: () => open(context, const OwnerLogin()),
+          final illustration = ExcludeSemantics(
+            child: SizedBox(
+              height: wide ? 328 : 135,
+              child: const CustomPaint(painter: _CourtIllustration()),
+            ),
           );
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: EdgeInsets.all(wide ? 52 : 24),
-                decoration: BoxDecoration(
-                  color: green,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.sports_tennis, color: lime, size: 36),
-                    const SizedBox(height: 20),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 640),
-                      child: Text(
-                        'Sua próxima partida começa aqui.',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: wide ? 54 : 36,
-                          fontWeight: FontWeight.w900,
-                          height: 1.1,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: ColoredBox(
+                  color: const Color(0xff172c26),
+                  child: wide
+                      ? Row(
+                          children: [
+                            Expanded(flex: 5, child: introduction),
+                            Expanded(flex: 4, child: illustration),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [introduction, illustration],
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Encontre uma quadra, escolha seu horário e reserve sem criar conta.',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 18,
-                        height: 1.45,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: lime,
-                        foregroundColor: green,
-                      ),
-                      onPressed: () => open(context, const Catalog()),
-                      icon: const Icon(Icons.arrow_forward),
-                      label: const Text('Encontrar quadras'),
-                    ),
-                  ],
                 ),
               ),
               const SizedBox(height: 20),
-              if (wide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: lookup),
-                    const SizedBox(width: 16),
-                    Expanded(child: owner),
-                  ],
-                )
-              else ...[
-                lookup,
-                const SizedBox(height: 12),
-                owner,
-              ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = wide
+                      ? (constraints.maxWidth - 16) / 2
+                      : constraints.maxWidth;
+                  return Wrap(
+                    spacing: 16,
+                    runSpacing: 12,
+                    children: [
+                      SizedBox(
+                        width: width,
+                        child: _HomeAccess(
+                          title: 'Já tem uma reserva?',
+                          description: 'Acesse com seu telefone e código.',
+                          icon: Icons.confirmation_number_outlined,
+                          label: 'Consultar reserva',
+                          onPressed: () => open(context, const Lookup()),
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: _HomeAccess(
+                          title: 'Área do proprietário',
+                          description: 'Gerencie quadras, horários e reservas.',
+                          icon: Icons.calendar_month_outlined,
+                          label: 'Entrar ou criar conta',
+                          onPressed: () => open(context, const OwnerLogin()),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ],
           );
         },
       ),
     ),
   );
+}
+
+class _CourtIllustration extends CustomPainter {
+  const _CourtIllustration();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(size.width * .48, size.height * .5);
+    canvas.rotate(-.2);
+    final scale = min(size.width / 360, size.height / 205);
+    canvas.scale(scale);
+    final court = Rect.fromCenter(center: Offset.zero, width: 304, height: 155);
+    const surround = Rect.fromLTWH(-172, -95, 344, 190);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(surround, const Radius.circular(18)),
+      Paint()..color = const Color(0xff24463a),
+    );
+    canvas.drawRect(court, Paint()..color = const Color(0xff386b53));
+    final lines = Paint()
+      ..color = const Color(0xffd4e5d2)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    canvas.drawRect(court, lines);
+    for (final y in [-54.0, 54.0]) {
+      canvas.drawLine(Offset(court.left, y), Offset(court.right, y), lines);
+    }
+    canvas.drawRect(const Rect.fromLTRB(-82, -54, 82, 54), lines);
+    canvas.drawLine(const Offset(-82, 0), const Offset(82, 0), lines);
+    canvas.drawLine(const Offset(0, -84), const Offset(0, 84), lines);
+    canvas.drawCircle(
+      const Offset(112, -36),
+      9,
+      Paint()..color = const Color(0xffd7f68e),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CourtIllustration oldDelegate) => false;
 }
 
 class _HomeAccess extends StatelessWidget {
@@ -295,7 +404,7 @@ class _HomeAccess extends StatelessWidget {
         Text(
           title,
           style: const TextStyle(
-            color: green,
+            color: ink,
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -324,6 +433,7 @@ class _CatalogState extends State<Catalog> {
   bool loading = true;
   String? error;
   String search = '';
+
   @override
   void initState() {
     super.initState();
@@ -350,7 +460,7 @@ class _CatalogState extends State<Catalog> {
     final filtered = courts
         .where(
           (q) => ('${q['nome']} ${q['piso']}').toLowerCase().contains(
-            search.toLowerCase(),
+            search.trim().toLowerCase(),
           ),
         )
         .toList();
@@ -365,7 +475,7 @@ class _CatalogState extends State<Catalog> {
               'Escolha o espaço ideal para a sua partida.',
             ),
             TextField(
-              onChanged: (v) => setState(() => search = v),
+              onChanged: (value) => setState(() => search = value),
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
                 hintText: 'Buscar nome ou tipo de piso',
@@ -656,76 +766,103 @@ class _BookingState extends State<Booking> {
             txt(widget.q['nome']),
             '${widget.q['piso']} · ${coverage(widget.q)} · ${money(widget.q['valorHoraCentavos'])}/h',
           ),
-          photo(widget.q, height: 240),
-          const SizedBox(height: 18),
-          panel(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Escolha o horário',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 760;
+              final details = photo(widget.q, height: wide ? 300 : 220);
+              final form = panel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Escolha o horário',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: chooseDate,
+                      icon: const Icon(Icons.calendar_month),
+                      label: Text(brDate(selectedDate)),
+                    ),
+                    const SizedBox(height: 14),
+                    if (loading)
+                      const Center(child: CircularProgressIndicator())
+                    else if (error != null)
+                      Text(error!)
+                    else if (slots.isEmpty)
+                      const Text('Não existem horários livres nesta data.')
+                    else
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: slots
+                            .map(
+                              (h) => ChoiceChip(
+                                label: Text(period(h)),
+                                selected: selected == txt(h['id']),
+                                onSelected: (_) =>
+                                    setState(() => selected = txt(h['id'])),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Seus dados',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    field(name, 'Nome completo'),
+                    field(
+                      phone,
+                      'Telefone com DDD',
+                      keyboard: TextInputType.phone,
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: consent,
+                      onChanged: (v) => setState(() => consent = v ?? false),
+                      title: const Text(
+                        'Aceito receber a confirmação desta reserva por WhatsApp.',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: selected == null || sending ? null : reserve,
+                      child: Text(
+                        sending
+                            ? 'Registrando...'
+                            : 'Reservar e aguardar pagamento',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Reserva de 1 hora. Limite de 2 por dia. Horários de Brasília.',
+                      style: TextStyle(color: muted),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: chooseDate,
-                  icon: const Icon(Icons.calendar_month),
-                  label: Text(brDate(selectedDate)),
-                ),
-                const SizedBox(height: 14),
-                if (loading)
-                  const Center(child: CircularProgressIndicator())
-                else if (error != null)
-                  Text(error!)
-                else if (slots.isEmpty)
-                  const Text('Não existem horários livres nesta data.')
-                else
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: slots
-                        .map(
-                          (h) => ChoiceChip(
-                            label: Text(period(h)),
-                            selected: selected == txt(h['id']),
-                            onSelected: (_) =>
-                                setState(() => selected = txt(h['id'])),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Seus dados',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                field(name, 'Nome completo'),
-                field(phone, 'Telefone com DDD', keyboard: TextInputType.phone),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: consent,
-                  onChanged: (v) => setState(() => consent = v ?? false),
-                  title: const Text(
-                    'Aceito receber a confirmação desta reserva por WhatsApp.',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                FilledButton(
-                  onPressed: selected == null || sending ? null : reserve,
-                  child: Text(
-                    sending
-                        ? 'Registrando...'
-                        : 'Reservar e aguardar pagamento',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'Reserva de 1 hora. Limite de 2 por dia. Horários de Brasília.',
-                  style: TextStyle(color: Colors.black54),
-                ),
-              ],
-            ),
+              );
+              if (!wide) {
+                return Column(
+                  children: [details, const SizedBox(height: 16), form],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 2, child: details),
+                  const SizedBox(width: 20),
+                  Expanded(flex: 3, child: form),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -877,27 +1014,27 @@ class _OwnerLoginState extends State<OwnerLogin> {
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(24),
-                  side: const BorderSide(color: Color(0xffdce5db)),
+                  side: const BorderSide(color: line),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
-                      color: green,
+                      color: softGreen,
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Icon(
                             Icons.sports_tennis,
-                            color: lime,
+                            color: green,
                             size: 32,
                           ),
                           const SizedBox(height: 12),
                           Text(
                             signup ? 'Crie sua conta' : 'Bem-vindo de volta',
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: ink,
                               fontSize: 30,
                               fontWeight: FontWeight.w800,
                             ),
@@ -907,10 +1044,7 @@ class _OwnerLoginState extends State<OwnerLogin> {
                             signup
                                 ? 'Cadastre-se para gerenciar suas quadras.'
                                 : 'Entre para administrar suas quadras.',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                            ),
+                            style: const TextStyle(color: ink, fontSize: 16),
                           ),
                         ],
                       ),
@@ -1131,8 +1265,8 @@ class _DashboardState extends State<Dashboard> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: green,
-              borderRadius: BorderRadius.circular(24),
+              color: softGreen,
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1140,7 +1274,7 @@ class _DashboardState extends State<Dashboard> {
                 Text(
                   'Olá, ${widget.session['nome']}',
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: ink,
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1148,7 +1282,7 @@ class _DashboardState extends State<Dashboard> {
                 const SizedBox(height: 8),
                 const Text(
                   'Administre suas quadras e acompanhe a ocupação.',
-                  style: TextStyle(color: Colors.white, fontSize: 16),
+                  style: TextStyle(color: muted, fontSize: 16),
                 ),
                 const SizedBox(height: 20),
                 Wrap(

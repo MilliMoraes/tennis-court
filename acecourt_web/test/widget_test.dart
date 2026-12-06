@@ -2,10 +2,10 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/main.dart';
+import 'package:acecourt_web/main.dart';
 
 void main() {
-  testWidgets('AceCourt apresenta os acessos principais', (
+  testWidgets('Quadra Livre apresenta os acessos principais', (
     WidgetTester tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1280, 1000));
@@ -15,7 +15,7 @@ void main() {
     await tester.pumpWidget(const AceCourt());
     await tester.pumpAndSettle();
 
-    expect(find.text('AceCourt'), findsOneWidget);
+    expect(find.text('Quadra Livre'), findsOneWidget);
     expect(find.text('Encontrar quadras'), findsOneWidget);
     expect(find.text('Consultar reserva'), findsOneWidget);
     expect(find.text('Entrar ou criar conta'), findsOneWidget);
