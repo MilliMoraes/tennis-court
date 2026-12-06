@@ -172,6 +172,85 @@ Future<void> expire(Connection db) async {
   );
 }
 
+String cancellationCondition({required bool byOwner}) =>
+    '''
+  h.inicio > clock_timestamp()
+  AND (
+    (r.status = 'pendente' AND r.expira_em > clock_timestamp())
+    OR (r.status = 'confirmada'
+        ${byOwner ? '' : "AND h.inicio >= clock_timestamp() + interval '24 hours'"})
+  )
+''';
+
+const reservationAccess = '''
+  (r.telefone_normalizado = @tel OR r.telefone_normalizado = '55' || @tel)
+  AND (r.hash_codigo_acesso = encode(digest(@codigo, 'sha256'), 'hex')
+       OR r.hash_codigo_acesso = md5(@codigo))
+''';
+
+Future<Map<String, Object?>> cancelReservation(
+  Connection db,
+  int id,
+  String? reason, {
+  int? ownerId,
+  String? telephone,
+  String? code,
+}) => db.runTx((tx) async {
+  final byOwner = ownerId != null;
+  final access = byOwner ? 'q.proprietario_id = @owner' : reservationAccess;
+  final locked = await tx.execute(
+    Sql.named('''
+      SELECT r.status
+      FROM reservas r
+      JOIN horarios h ON h.id = r.horario_id
+      JOIN quadras q ON q.id = h.quadra_id
+      WHERE r.id = @id AND ($access)
+      FOR UPDATE OF r
+    '''),
+    parameters: {
+      'id': id,
+      if (byOwner) 'owner': ownerId,
+      if (!byOwner) 'tel': telephone,
+      if (!byOwner) 'codigo': code,
+    },
+  );
+  if (locked.isEmpty) throw ApiError(404, 'Reserva não encontrada.');
+  if (locked.single[0] != 'cancelada') {
+    final updated = await tx.execute(
+      Sql.named('''
+        UPDATE reservas r SET status = 'cancelada'
+        FROM horarios h
+        WHERE r.id = @id AND h.id = r.horario_id
+          AND ${cancellationCondition(byOwner: byOwner)}
+        RETURNING r.id
+      '''),
+      parameters: {'id': id},
+    );
+    if (updated.isEmpty) {
+      throw ApiError(409, 'Esta reserva não pode mais ser cancelada.');
+    }
+    await tx.execute(
+      Sql.named('''
+        INSERT INTO eventos_reserva (reserva_id, tipo, origem, motivo)
+        VALUES (@id, 'reserva_cancelada', @origem, CAST(@motivo AS text))
+      '''),
+      parameters: {
+        'id': id,
+        'origem': byOwner ? 'proprietario' : 'cliente',
+        'motivo': reason,
+      },
+    );
+    await tx.execute(
+      Sql.named('''
+        UPDATE acecourt_confirmacoes SET codigo_pendente = NULL
+        WHERE reserva_id = @id AND codigo_pendente IS NOT NULL
+      '''),
+      parameters: {'id': id},
+    );
+  }
+  return {'id': str(id), 'status': 'cancelada', 'pode_cancelar': false};
+});
+
 Future<void> respond(HttpRequest req, Connection db) async {
   final res = req.response;
   res.headers.contentType = ContentType.json;
@@ -596,6 +675,40 @@ Future<void> respond(HttpRequest req, Connection db) async {
       return;
     }
 
+    if (path == '/reservas/cancelar' && method == 'POST') {
+      final b = await body(req);
+      final reason = b['motivo'];
+      json(
+        res,
+        await cancelReservation(
+          db,
+          idOf(b['reservaId']),
+          reason == null ? null : requiredText(reason, 'motivo', 500),
+          telephone: phone(b['telefone']),
+          code: requiredText(b['codigo'], 'código de acesso', 200),
+        ),
+      );
+      return;
+    }
+
+    final ownerCancellation = RegExp(
+      r'^/proprietario/reservas/(\d+)/cancelar$',
+    ).firstMatch(path);
+    if (ownerCancellation != null && method == 'POST') {
+      final pid = await owner(req, db);
+      final b = await body(req);
+      json(
+        res,
+        await cancelReservation(
+          db,
+          idOf(ownerCancellation.group(1)),
+          requiredText(b['motivo'], 'motivo', 500),
+          ownerId: pid,
+        ),
+      );
+      return;
+    }
+
     if (path == '/reservas/consulta' && method == 'POST') {
       await expire(db);
       final b = await body(req);
@@ -603,7 +716,7 @@ Future<void> respond(HttpRequest req, Connection db) async {
       final code = requiredText(b['codigo'], 'código de acesso', 200);
       final rs = await db.execute(
         Sql.named(
-          '''SELECT r.id,r.status,r.nome_cliente,h.inicio,h.fim,q.nome AS quadra,q.valor_hora_centavos,c.status_envio FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id LEFT JOIN acecourt_confirmacoes c ON c.reserva_id=r.id WHERE (r.telefone_normalizado=@tel OR r.telefone_normalizado='55'||@tel) AND (r.hash_codigo_acesso=encode(digest(@codigo,'sha256'),'hex') OR r.hash_codigo_acesso=md5(@codigo))''',
+          '''SELECT r.id,r.status,r.nome_cliente,h.inicio,h.fim,q.nome AS quadra,q.valor_hora_centavos,c.status_envio, (${cancellationCondition(byOwner: false)}) AS pode_cancelar, h.inicio - interval '24 hours' AS prazo_cancelamento FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id LEFT JOIN acecourt_confirmacoes c ON c.reserva_id=r.id WHERE $reservationAccess''',
         ),
         parameters: {'tel': tel, 'codigo': code},
       );
@@ -624,6 +737,7 @@ Future<void> respond(HttpRequest req, Connection db) async {
             e.tipo,
             e.ocorrido_em,
             e.origem,
+            e.motivo,
             q.nome AS quadra
           FROM eventos_reserva e
           JOIN reservas r ON r.id = e.reserva_id
@@ -645,7 +759,7 @@ Future<void> respond(HttpRequest req, Connection db) async {
       final pid = await owner(req, db);
       final rs = await db.execute(
         Sql.named(
-          '''SELECT r.id,r.nome_cliente,r.telefone_normalizado,r.status,h.inicio,h.fim,q.nome AS quadra FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id WHERE q.proprietario_id=@pid AND r.status IN ('pendente','confirmada','concluida','cancelada') ORDER BY r.criada_em DESC LIMIT 200''',
+          '''SELECT r.id,r.nome_cliente,r.telefone_normalizado,r.status,h.inicio,h.fim,q.nome AS quadra, (${cancellationCondition(byOwner: true)}) AS pode_cancelar FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id WHERE q.proprietario_id=@pid AND r.status IN ('pendente','confirmada','concluida','cancelada') ORDER BY r.criada_em DESC LIMIT 200''',
         ),
         parameters: {'pid': pid},
       );
@@ -684,7 +798,7 @@ Future<void> sendConfirmations(Connection db) async {
     final to = '55${phone(r[2])}';
     final claimed = await db.execute(
       Sql.named(
-        "UPDATE acecourt_confirmacoes SET status_envio='falhou' WHERE reserva_id=@id AND status_envio='pendente' RETURNING reserva_id",
+        "UPDATE acecourt_confirmacoes SET status_envio='falhou' WHERE reserva_id=@id AND status_envio='pendente' AND codigo_pendente IS NOT NULL RETURNING reserva_id",
       ),
       parameters: {'id': id},
     );

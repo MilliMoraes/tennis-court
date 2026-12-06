@@ -870,6 +870,72 @@ class _BookingState extends State<Booking> {
   );
 }
 
+String reservationStatus(Object? status) => switch (status) {
+  'pendente' => 'Aguardando pagamento',
+  'confirmada' => 'Confirmada',
+  'cancelada' => 'Cancelada',
+  'expirada' => 'Expirada',
+  'concluida' => 'Concluída',
+  _ => txt(status),
+};
+
+Future<String?> confirmCancellation(
+  BuildContext context,
+  Json reservation, {
+  required bool reasonRequired,
+}) {
+  final form = GlobalKey<FormState>();
+  var reason = '';
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Cancelar reserva?'),
+      content: Form(
+        key: form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${reservation['quadra']} · ${brDate(brTime(reservation['inicio']))} · ${period(reservation)}',
+              ),
+              const SizedBox(height: 8),
+              const Text('O horário será liberado para outra reserva.'),
+              const SizedBox(height: 16),
+              TextFormField(
+                maxLength: 500,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: reasonRequired ? 'Motivo' : 'Motivo (opcional)',
+                ),
+                onChanged: (value) => reason = value.trim(),
+                validator: (_) => reasonRequired && reason.isEmpty
+                    ? 'Informe o motivo do cancelamento.'
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Manter reserva'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (form.currentState!.validate()) {
+              Navigator.pop(dialogContext, reason);
+            }
+          },
+          child: const Text('Confirmar cancelamento'),
+        ),
+      ],
+    ),
+  );
+}
+
 class Lookup extends StatefulWidget {
   const Lookup({super.key});
   @override
@@ -879,6 +945,7 @@ class Lookup extends StatefulWidget {
 class _LookupState extends State<Lookup> {
   final phone = TextEditingController(), code = TextEditingController();
   Json? result;
+  Json? lookupCredentials;
   bool busy = false;
   @override
   void dispose() {
@@ -888,21 +955,56 @@ class _LookupState extends State<Lookup> {
   }
 
   Future<void> query() async {
+    final credentials = {'telefone': phone.text, 'codigo': code.text.trim()};
     setState(() => busy = true);
     try {
       final r = Map<String, dynamic>.from(
-        await api(
-          'POST',
-          '/reservas/consulta',
-          data: {'telefone': phone.text, 'codigo': code.text.trim()},
-        ),
+        await api('POST', '/reservas/consulta', data: credentials),
       );
-      if (mounted) setState(() => result = r);
+      if (mounted)
+        setState(() {
+          result = r;
+          lookupCredentials = credentials;
+        });
     } catch (e) {
       if (mounted) {
         setState(() => result = null);
         notify(context, e);
       }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> cancel() async {
+    final reservation = result;
+    final credentials = lookupCredentials;
+    if (busy || reservation == null || credentials == null) return;
+    final reason = await confirmCancellation(
+      context,
+      reservation,
+      reasonRequired: false,
+    );
+    if (reason == null || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final cancelled = await api(
+        'POST',
+        '/reservas/cancelar',
+        data: {
+          ...credentials,
+          'reservaId': reservation['id'],
+          if (reason.isNotEmpty) 'motivo': reason,
+        },
+      );
+      if (!mounted) return;
+      setState(
+        () =>
+            result = {...reservation, ...Map<String, dynamic>.from(cancelled)},
+      );
+      notify(context, 'Reserva cancelada.');
+    } catch (e) {
+      if (mounted) notify(context, e);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -937,14 +1039,25 @@ class _LookupState extends State<Lookup> {
                 Text(
                   '${brDate(brTime(result!['inicio']))} · ${period(result!)}',
                 ),
-                Text('Status: ${result!['status']}'),
+                Text('Status: ${reservationStatus(result!['status'])}'),
                 Text(
                   'WhatsApp: ${result!['status_envio'] ?? 'não solicitado'}',
                 ),
-                const SizedBox(height: 15),
-                const Text(
-                  'Cancelamento: módulo da Geovanna ainda não conectado. Prazo previsto de 24 horas.',
-                ),
+                if (result!['pode_cancelar'] == true) ...[
+                  const SizedBox(height: 15),
+                  OutlinedButton(
+                    onPressed: busy ? null : cancel,
+                    child: const Text('Cancelar reserva'),
+                  ),
+                ] else if (result!['status'] == 'confirmada' &&
+                    result!['prazo_cancelamento'] != null) ...[
+                  const SizedBox(height: 15),
+                  Text(
+                    'O prazo para cancelamento pelo app terminou em '
+                    '${brDate(brTime(result!['prazo_cancelamento']))} às '
+                    '${hh(brTime(result!['prazo_cancelamento']))} (Brasília).',
+                  ),
+                ],
               ],
             ],
           ),
@@ -1109,7 +1222,7 @@ class _DashboardState extends State<Dashboard> {
   DateTime day = today();
   int tab = 0, seq = 0;
   int? hour = 8;
-  bool busy = false, polling = false;
+  bool busy = false, polling = false, cancelling = false;
   String? error;
   Timer? timer;
   Set<String>? knownConfirmed;
@@ -1239,6 +1352,44 @@ class _DashboardState extends State<Dashboard> {
       await loadAgenda();
     } catch (e) {
       if (mounted) notify(context, e);
+    }
+  }
+
+  Future<void> cancelReservation(Json reservation) async {
+    if (cancelling) return;
+    final reason = await confirmCancellation(
+      context,
+      reservation,
+      reasonRequired: true,
+    );
+    if (reason == null || !mounted) return;
+    setState(() => cancelling = true);
+    try {
+      final id = txt(reservation['id']);
+      final cancelled = Map<String, dynamic>.from(
+        await api(
+          'POST',
+          '/proprietario/reservas/$id/cancelar',
+          token: token,
+          data: {'motivo': reason},
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        reservations = [
+          for (final current in reservations)
+            if (txt(current['id']) == id)
+              {...current, ...cancelled}
+            else
+              current,
+        ];
+      });
+      notify(context, 'Reserva cancelada.');
+      if (tab == 1) await loadAgenda();
+    } catch (e) {
+      if (mounted) notify(context, e);
+    } finally {
+      if (mounted) setState(() => cancelling = false);
     }
   }
 
@@ -1495,14 +1646,22 @@ class _DashboardState extends State<Dashboard> {
                   for (final r in reservations)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text('${r['nome_cliente']} · ${r['status']}'),
+                      title: Text(
+                        '${r['nome_cliente']} · ${reservationStatus(r['status'])}',
+                      ),
+                      trailing: r['pode_cancelar'] == true
+                          ? IconButton(
+                              tooltip: 'Cancelar reserva',
+                              onPressed: cancelling
+                                  ? null
+                                  : () => cancelReservation(r),
+                              icon: const Icon(Icons.event_busy_outlined),
+                            )
+                          : null,
                       subtitle: Text(
                         '${r['quadra']} · ${brDate(brTime(r['inicio']))} ${period(r)}\nContato: ${r['telefone_normalizado']}',
                       ),
                     ),
-                  const Text(
-                    'Cancelamentos e relatórios financeiros serão conectados aos módulos do grupo.',
-                  ),
                 ],
               ),
             ),

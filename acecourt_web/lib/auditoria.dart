@@ -54,6 +54,8 @@ class _AuditoriaScreenState extends State<AuditoriaScreen> {
         return 'Pagamento aprovado';
       case 'pagamento_recusado':
         return 'Pagamento recusado';
+      case 'reserva_cancelada':
+        return 'Reserva cancelada';
       case 'pagamento_expirado':
         return 'Pagamento expirado';
       default:
@@ -138,6 +140,10 @@ class _AuditoriaScreenState extends State<AuditoriaScreen> {
                   value: 'pagamento_recusado',
                   child: Text('Pagamentos recusados'),
                 ),
+                DropdownMenuItem(
+                  value: 'reserva_cancelada',
+                  child: Text('Reservas canceladas'),
+                ),
               ],
               onChanged: (v) {
                 if (v != null) {
@@ -175,7 +181,8 @@ class _AuditoriaScreenState extends State<AuditoriaScreen> {
                                 'Reserva nº ${r['reserva_id']}\n'
                                 'Quadra: ${r['quadra']}\n'
                                 'Origem: ${r['origem']}\n'
-                                '${formatarData(r['ocorrido_em'])}',
+                                '${formatarData(r['ocorrido_em'])}'
+                                '${r['motivo'] == null ? '' : '\nMotivo: ${r['motivo']}'}',
                               ),
                               isThreeLine: true,
                             ),
