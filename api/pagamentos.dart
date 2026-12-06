@@ -1,4 +1,3 @@
-
 import 'dart:math';
 
 class ConfigPagamento {
@@ -17,8 +16,7 @@ class ConfigPagamento {
     'expirado',
   ];
 
-  static const Duration prazoPagamento =
-      Duration(minutes: 15);
+  static const Duration prazoPagamento = Duration(minutes: 15);
 
   static bool metodoValido(String metodo) {
     return metodosPermitidos.contains(metodo);
@@ -33,10 +31,7 @@ class ResultadoPagamento {
   final String referencia;
   final String status;
 
-  const ResultadoPagamento({
-    required this.referencia,
-    required this.status,
-  });
+  const ResultadoPagamento({required this.referencia, required this.status});
 }
 
 class ServicoPagamento {
@@ -66,9 +61,7 @@ class ServicoPagamento {
 
     return ResultadoPagamento(
       referencia: 'SIM-$identificador',
-      status: simularAprovacao
-          ? 'aprovado'
-          : 'recusado',
+      status: simularAprovacao ? 'aprovado' : 'recusado',
     );
   }
 }

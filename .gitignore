@@ -5,11 +5,9 @@ node_modules/
 .flutter-plugins-dependencies
 .packages
 build/
-dist/
 coverage/
 
 .DS_Store
 *.log
 
 .env*
-!.env.example
