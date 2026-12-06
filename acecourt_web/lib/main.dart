@@ -186,10 +186,21 @@ class Home extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: green,
-              borderRadius: BorderRadius.circular(24),
-            ),
+
+decoration: BoxDecoration(
+  color: green,
+  borderRadius: BorderRadius.circular(24),
+  image: const DecorationImage(
+    image: AssetImage('assets/images/banner_home.jpg'),
+    fit: BoxFit.cover,
+    alignment: Alignment.centerRight,
+    colorFilter: ColorFilter.mode(
+      Color(0x66000000),
+      BlendMode.darken,
+    ),
+  ),
+),
+
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -550,7 +561,7 @@ class _BookingState extends State<Booking> {
               ],
             ),
           ),
-          
+
 actions: [
   TextButton(
     onPressed: () => Navigator.pop(c),
@@ -570,6 +581,9 @@ actions: [
         barrierDismissible: false,
         builder: (_) => CheckoutScreen(
           reservaId: txt(r['id']),
+          valorCentavos: int.tryParse(
+            txt(widget.q['valorHoraCentavos']),
+          ),
           processar: (metodo, aprovar) async {
             return await api(
               'POST',
@@ -1057,8 +1071,8 @@ class _DashboardState extends State<Dashboard> {
                   } catch (_) {}
                   if (c.mounted) Navigator.pop(c);
                 },
-                
-                
+
+
                 child: const Text('Sair'),
               ),
               OutlinedButton.icon(
