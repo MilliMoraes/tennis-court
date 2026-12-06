@@ -8,15 +8,18 @@
 
 Abra no VS Code a pasta do AceCourt que o grupo está usando.
 
+
 ## 2. Crie o banco e as tabelas
 
-1. Instale o [PostgreSQL 18](https://www.postgresql.org/download/) e o pgAdmin. No Windows, o [instalador do PostgreSQL](https://www.postgresql.org/download/windows/) inclui o pgAdmin.
+1. Instale o [PostgreSQL 18](https://www.postgresql.org/download/) e o pgAdmin.
 2. No pgAdmin, conecte-se ao PostgreSQL local com o usuário `postgres` e a senha da sua instalação.
 3. Em **Databases → Create → Database**, crie um banco vazio chamado `acecourt`.
-4. Abra o **Query Tool** do banco `acecourt` e execute estes dois arquivos completos, na ordem indicada.
+4. Abra o **Query Tool** do banco `acecourt` e execute os seguintes arquivos completos, na ordem indicada:
 
    1. [`banco/01_modelagem.sql`](banco/01_modelagem.sql)
    2. [`banco/02_trava_anti_duplicidade.sql`](banco/02_trava_anti_duplicidade.sql)
+   3. [`banco/03_portal.sql`](banco/03_portal.sql)
+   4. [`banco/04_dados_teste.sql`](banco/04_dados_teste.sql) — opcional, para demonstração e testes com dados fictícios.
 
 Execute os scripts uma vez por banco novo. Nas próximas vezes, comece pela execução da API.
 
