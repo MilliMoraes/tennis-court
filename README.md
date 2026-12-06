@@ -2,6 +2,10 @@
 
 Repositório para a disciplina de Gerência de Projetos de Software (UFOP).
 
+## Instalação
+
+Siga o [passo a passo para instalar e rodar o projeto](INSTALAR.md).
+
 ## Equipe
 - Brenda Mel
 - Clarissa Cesar
