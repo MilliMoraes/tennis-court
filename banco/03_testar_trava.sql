@@ -12,8 +12,12 @@ DECLARE
     segunda_reserva bigint;
     inicio_base timestamptz := date_trunc('hour', now()) + interval '2 days';
 BEGIN
-    INSERT INTO public.proprietarios (nome, identificador_autenticacao)
-    VALUES ('Proprietário de teste', 'teste-trava-' || txid_current())
+    INSERT INTO public.proprietarios (nome, email, senha_hash)
+    VALUES (
+        'Proprietário de teste',
+        'trava-' || txid_current() || '@teste.invalid',
+        'fixture-sem-login'
+    )
     RETURNING id INTO dono;
 
     INSERT INTO public.quadras (proprietario_id, nome, piso, valor_hora_centavos)

@@ -2,12 +2,6 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-CREATE TABLE IF NOT EXISTS acecourt_credenciais (
-    proprietario_id bigint PRIMARY KEY REFERENCES proprietarios (id),
-    email text NOT NULL UNIQUE,
-    senha_hash text NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS acecourt_sessoes (
     token_hash text PRIMARY KEY,
     proprietario_id bigint NOT NULL REFERENCES proprietarios (id),

@@ -1,70 +1,68 @@
-# AceCourt — Como rodar o projeto
+# Como rodar o Quadra Livre
 
-## 1. Instale o Flutter
+Instale o Git, o Flutter SDK e o PostgreSQL. Adicione o Flutter ao `PATH`. Em um terminal, clone o repositório e entre na pasta do projeto:
 
-1. Instale o Git e abra o VS Code com a extensão **Flutter**.
-2. Abra a paleta de comandos com **Ctrl+Shift+P** no Windows ou Linux, ou **Cmd+Shift+P** no macOS. Selecione **Flutter: New Project** → **Download SDK**, escolha onde instalar e clique em **Clone Flutter**. Quando o download terminar, selecione **Add SDK to PATH**. [Guia oficial do Flutter](https://docs.flutter.dev/install/with-vs-code).
-3. Feche e reabra o VS Code. Rode `flutter doctor` no terminal. Para rodar a interface web, tenha o Google Chrome instalado.
+```bash
+git clone https://github.com/MilliMoraes/tennis-court.git
+cd tennis-court
+```
 
-Abra no VS Code a pasta do AceCourt que o grupo está usando.
+## 1. Crie o banco
 
-## 2. Crie o banco e as tabelas
+**Windows (pgAdmin)**
 
-1. Instale o [PostgreSQL 18](https://www.postgresql.org/download/) e o pgAdmin. No Windows, o [instalador do PostgreSQL](https://www.postgresql.org/download/windows/) inclui o pgAdmin.
-2. No pgAdmin, conecte-se ao PostgreSQL local com o usuário `postgres` e a senha da sua instalação.
-3. Em **Databases → Create → Database**, crie um banco vazio chamado `acecourt`.
-4. Abra o **Query Tool** do banco `acecourt` e execute estes arquivos completos, na ordem indicada.
+No pgAdmin, crie um banco vazio chamado `acecourt`. Abra o **Query Tool** desse banco e execute estes arquivos completos, um de cada vez, nesta ordem:
 
-   1. [`banco/01_modelagem.sql`](banco/01_modelagem.sql)
-   2. [`banco/02_trava_anti_duplicidade.sql`](banco/02_trava_anti_duplicidade.sql)
-   3. [`banco/03_portal.sql`](banco/03_portal.sql)
-   4. [`banco/05_cancelamento.sql`](banco/05_cancelamento.sql)
+1. [01_modelagem.sql](banco/01_modelagem.sql)
+2. [02_trava_anti_duplicidade.sql](banco/02_trava_anti_duplicidade.sql)
+3. [03_portal.sql](banco/03_portal.sql)
 
-Execute os scripts uma vez por banco novo. Em um banco que já tem a modelagem e a migração do portal, aplique apenas `05_cancelamento.sql` para habilitar o cancelamento.
+**Linux (terminal)**
 
-## 3. Rode a API
+Com o PostgreSQL em execução, rode na raiz do projeto:
 
-No Windows, abra o PowerShell na raiz do projeto. Digite a senha local do PostgreSQL quando o terminal pedir.
+```bash
+sudo -u postgres createdb acecourt
+cat banco/01_modelagem.sql banco/02_trava_anti_duplicidade.sql banco/03_portal.sql | sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d acecourt
+```
+
+Se o usuário do banco ainda não tiver senha, defina uma com `sudo -u postgres psql -c '\password postgres'`.
+
+## 2. Inicie a API
+
+Use a senha do usuário `postgres` da sua instalação.
+
+**Windows (PowerShell)**
 
 ```powershell
 cd api
 dart pub get
-$env:ACECOURT_DB_NOME = 'acecourt'
 $senha = Read-Host 'Senha do PostgreSQL' -AsSecureString
 $env:ACECOURT_DB_SENHA = [System.Net.NetworkCredential]::new('', $senha).Password
 dart run servidor.dart
 ```
 
-No Linux ou macOS, abra o Bash na raiz do projeto.
+**Linux (Bash)**
 
 ```bash
 cd api
 dart pub get
-export ACECOURT_DB_NOME=acecourt
 read -rsp 'Senha do PostgreSQL: ' ACECOURT_DB_SENHA
 printf '\n'
 export ACECOURT_DB_SENHA
 dart run servidor.dart
 ```
 
-A API usa o PostgreSQL local na porta `5432` e fica disponível em [http://127.0.0.1:8080/quadras](http://127.0.0.1:8080/quadras). Deixe esse terminal aberto enquanto usa o projeto.
+Deixe esse terminal aberto.
 
-## 4. Rode a interface Flutter Web
+## 3. Abra o aplicativo
 
-Com a interface disponível no repositório, abra um segundo terminal na pasta do aplicativo Flutter que contém `lib/main.dart` e `pubspec.yaml`. Rode os comandos abaixo.
+Abra outro terminal na raiz do projeto e rode:
 
 ```bash
+cd acecourt_web
 flutter pub get
-flutter run -d chrome
+flutter run -d web-server
 ```
 
-## Diagramas
-
-<!--
-Salve as imagens na pasta diagramas/ e ajuste os nomes abaixo.
-Remova os delimitadores deste comentário para exibir as imagens no README.
-
-![Diagrama de casos de uso](diagramas/casos-de-uso.png)
-![Diagrama de classes](diagramas/diagrama-de-classes.png)
-![Modelo lógico do banco](diagramas/modelo-logico.png)
--->
+Abra no navegador de sua preferência o endereço exibido no terminal.

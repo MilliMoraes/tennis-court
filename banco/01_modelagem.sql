@@ -5,8 +5,19 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 CREATE TABLE public.proprietarios (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome text NOT NULL CHECK (btrim(nome) <> ''),
-    identificador_autenticacao text NOT NULL UNIQUE CHECK (btrim(identificador_autenticacao) <> '')
+    email text,
+    senha_hash text,
+    CONSTRAINT proprietarios_credenciais_completas CHECK (
+        (email IS NULL AND senha_hash IS NULL)
+        OR (
+            email IS NOT NULL AND btrim(email) <> ''
+            AND senha_hash IS NOT NULL AND btrim(senha_hash) <> ''
+        )
+    )
 );
+
+CREATE UNIQUE INDEX proprietarios_email_unico
+    ON public.proprietarios (lower(email));
 
 CREATE TABLE public.quadras (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -105,6 +116,7 @@ CREATE TABLE public.eventos_reserva (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     reserva_id bigint NOT NULL REFERENCES public.reservas (id),
     tipo text NOT NULL CHECK (btrim(tipo) <> ''),
+    motivo text,
     ocorrido_em timestamptz NOT NULL DEFAULT now(),
     origem text NOT NULL CHECK (
         origem IN ('cliente', 'proprietario', 'sistema', 'provedor')

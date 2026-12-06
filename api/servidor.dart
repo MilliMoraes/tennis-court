@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:postgres/postgres.dart';
+import 'configuracao.dart';
 import 'pagamentos.dart';
 
-final env = Platform.environment;
 final rng = Random.secure();
 String token() => base64UrlEncode(
   List<int>.generate(32, (_) => rng.nextInt(256)),
@@ -48,57 +48,128 @@ class ApiError implements Exception {
   ApiError(this.status, this.message);
 }
 
-Future<Connection> connect() async => Connection.open(
-  Endpoint(
-    host: '127.0.0.1',
-    port: 5432,
-    database: env['ACECOURT_DB_NOME'] ?? 'acecourt',
-    username: 'postgres',
-    password: env['ACECOURT_DB_SENHA']!,
-  ),
-  settings: const ConnectionSettings(sslMode: SslMode.disable),
-);
-
-Future<void> main() async {
-  if ((env['ACECOURT_DB_SENHA'] ?? '').isEmpty) {
-    stderr.writeln('Informe ACECOURT_DB_SENHA.');
-    exitCode = 1;
-    return;
+Future<void> checkDatabase(Connection db) async {
+  const required = {
+    'proprietarios': '01_modelagem.sql',
+    'quadras': '01_modelagem.sql',
+    'horarios': '01_modelagem.sql',
+    'reservas': '01_modelagem.sql',
+    'pagamentos': '01_modelagem.sql',
+    'eventos_reserva': '01_modelagem.sql',
+    'ocupacoes_horario': '02_trava_anti_duplicidade.sql',
+    'acecourt_sessoes': '03_portal.sql',
+    'acecourt_confirmacoes': '03_portal.sql',
+  };
+  final tables = await db.execute('''
+    SELECT nome
+    FROM (VALUES ${required.keys.map((name) => "('$name')").join(',')}) AS tabelas(nome)
+    WHERE to_regclass(nome) IS NULL
+    ''');
+  final missing = [for (final r in tables) '${r[0]} (${required[r[0]]})'];
+  final migrations = await db.execute('''
+    SELECT EXISTS (
+      SELECT 1 FROM pg_extension WHERE extname = 'pgcrypto'
+    ), EXISTS (
+      SELECT 1 FROM pg_trigger
+      WHERE tgrelid = to_regclass('reservas')
+        AND tgname = 'reservas_sincronizar_ocupacao'
+        AND tgenabled IN ('O', 'A')
+    )
+  ''');
+  if (migrations.single[0] != true) missing.add('pgcrypto (03_portal.sql)');
+  if (migrations.single[1] != true) {
+    missing.add('gatilho de ocupação (02_trava_anti_duplicidade.sql)');
   }
-  final db = await connect();
-  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080);
-  print('AceCourt API: http://127.0.0.1:8080');
-  if ([
-    'ACECOURT_WA_TOKEN',
-    'ACECOURT_WA_PHONE_ID',
-    'ACECOURT_WA_TEMPLATE',
-    'ACECOURT_WA_VERSION',
-  ].every((k) => (env[k] ?? '').isNotEmpty)) {
-    final waDb = await connect();
-    var busy = false;
-    Timer.periodic(const Duration(seconds: 5), (_) async {
-      if (busy) return;
-      busy = true;
-      try {
-        await sendConfirmations(waDb);
-      } catch (_) {
-        stderr.writeln('Falha na fila de confirmações.');
-      } finally {
-        busy = false;
-      }
-    });
-    print('Fila WhatsApp habilitada.');
-  } else {
-    print(
-      'WhatsApp não configurado: confirmações permanecem na fila; nenhum envio real.',
+  final columns = await db.execute('''
+    SELECT attrelid::regclass::text, attname
+    FROM pg_attribute
+    WHERE attrelid IN (
+      to_regclass('proprietarios'), to_regclass('quadras'), to_regclass('eventos_reserva')
+    ) AND attnum > 0 AND NOT attisdropped
+  ''');
+  final fields = {for (final r in columns) '${r[0]}.${r[1]}'};
+  if (!fields.containsAll({'quadras.foto_base64', 'quadras.foto_mime'})) {
+    missing.add('colunas de foto (03_portal.sql)');
+  }
+  if (!fields.contains('eventos_reserva.motivo')) {
+    missing.add('eventos_reserva.motivo (01_modelagem.sql)');
+  }
+  final emailIndex = await db.execute(
+    "SELECT to_regclass('proprietarios_email_unico') IS NOT NULL",
+  );
+  if (!fields.containsAll({
+        'proprietarios.email',
+        'proprietarios.senha_hash',
+      }) ||
+      emailIndex.single[0] != true) {
+    missing.add('credenciais em proprietarios (01_modelagem.sql)');
+  }
+  if (missing.isNotEmpty) {
+    throw FormatException(
+      'Schema incompleto. Verifique: ${missing.join('; ')}.',
     );
   }
+}
+
+Future<void> main() async {
+  Connection? db;
+  Connection? waDb;
+  HttpServer? server;
+  Timer? waTimer;
   try {
-    await for (final req in server) {
-      await respond(req, db);
+    final origins = parseCorsOrigins();
+    final host = env['ACECOURT_API_HOST'] ?? '127.0.0.1';
+    final port = configuredPort(
+      'ACECOURT_API_PORT',
+      env['ACECOURT_API_PORT'] ?? env['PORT'] ?? '8080',
+    );
+    final connection = await connect();
+    db = connection;
+    await checkDatabase(connection);
+    server = await HttpServer.bind(host, port);
+    print('AceCourt API: http://$host:${server.port}');
+    if ([
+      'ACECOURT_WA_TOKEN',
+      'ACECOURT_WA_PHONE_ID',
+      'ACECOURT_WA_TEMPLATE',
+      'ACECOURT_WA_VERSION',
+    ].every((k) => (env[k] ?? '').isNotEmpty)) {
+      final queueConnection = await connect();
+      waDb = queueConnection;
+      var busy = false;
+      waTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+        if (busy) return;
+        busy = true;
+        try {
+          await sendConfirmations(queueConnection);
+        } catch (_) {
+          stderr.writeln('Falha na fila de confirmações.');
+        } finally {
+          busy = false;
+        }
+      });
+      print('Fila WhatsApp habilitada.');
+    } else {
+      print(
+        'WhatsApp não configurado: confirmações permanecem na fila; nenhum envio real.',
+      );
     }
+    await for (final req in server) {
+      await respond(req, connection, origins);
+    }
+  } on FormatException catch (e) {
+    stderr.writeln(e.message);
+    exitCode = 1;
+  } on Exception catch (e) {
+    stderr.writeln(
+      'Falha ao iniciar ou executar a API: ${e.runtimeType}. Confira a conexão e as permissões do banco.',
+    );
+    exitCode = 1;
   } finally {
-    await db.close();
+    waTimer?.cancel();
+    await server?.close(force: true);
+    await waDb?.close();
+    await db?.close();
   }
 }
 
@@ -152,7 +223,7 @@ Future<int> owner(HttpRequest req, Connection db) async {
   return idOf(rs.single[0]);
 }
 
-Future<Map<String, dynamic>> session(Connection db, int id, String name) async {
+Future<Map<String, dynamic>> session(Session db, int id, String name) async {
   final t = token();
   await db.execute(
     Sql.named(
@@ -251,22 +322,36 @@ Future<Map<String, Object?>> cancelReservation(
   return {'id': str(id), 'status': 'cancelada', 'pode_cancelar': false};
 });
 
-Future<void> respond(HttpRequest req, Connection db) async {
+Future<void> respond(
+  HttpRequest req,
+  Connection db,
+  Set<String> corsOrigins,
+) async {
   final res = req.response;
   res.headers.contentType = ContentType.json;
-  res.headers.set('Access-Control-Allow-Origin', '*');
-  res.headers.set(
-    'Access-Control-Allow-Headers',
-    'Content-Type, Authorization',
-  );
-  res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+  final origin = req.headers.value('Origin');
+  final corsAllowed = origin != null && allowsCors(origin, corsOrigins);
+  res.headers.set('Vary', 'Origin');
+  if (corsAllowed) {
+    res.headers.set('Access-Control-Allow-Origin', origin);
+    res.headers.set(
+      'Access-Control-Allow-Headers',
+      'Content-Type, Authorization',
+    );
+    res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+  }
   res.headers.set('Cache-Control', 'no-store');
   final path = req.uri.path;
   final method = req.method;
   final q = req.uri.queryParameters;
   try {
     if (method == 'OPTIONS') {
-      res.statusCode = 204;
+      res.statusCode = origin == null || corsAllowed ? 204 : 403;
+      return;
+    }
+    if (path == '/health' && method == 'GET') {
+      await db.execute('SELECT 1');
+      json(res, {'ok': true});
       return;
     }
     if (path == '/auth/cadastro' && method == 'POST') {
@@ -281,18 +366,22 @@ Future<void> respond(HttpRequest req, Connection db) async {
           400,
           'Use uma senha com pelo menos 8 caracteres e até 72 bytes.',
         );
-      final rs = await db.execute(
-        Sql.named(
-          '''WITH p AS (INSERT INTO proprietarios(nome,identificador_autenticacao) VALUES(@nome,@ident) RETURNING id) INSERT INTO acecourt_credenciais(proprietario_id,email,senha_hash) SELECT id,@email,crypt(@senha,gen_salt('bf',12)) FROM p RETURNING proprietario_id''',
-        ),
-        parameters: {
-          'nome': name,
-          'ident': 'local:${token()}',
-          'email': email,
-          'senha': pw,
-        },
-      );
-      json(res, await session(db, idOf(rs.single[0]), name), 201);
+      final credentials = await db.runTx((tx) async {
+        final rs = await tx.execute(
+          Sql.named('''
+            INSERT INTO proprietarios (nome, email, senha_hash)
+            VALUES (@nome, @email, crypt(@senha, gen_salt('bf', 12)))
+            ON CONFLICT (lower(email)) DO NOTHING
+            RETURNING id
+          '''),
+          parameters: {'nome': name, 'email': email, 'senha': pw},
+        );
+        if (rs.isEmpty) {
+          throw ApiError(409, 'Já existe uma conta com este e-mail.');
+        }
+        return session(tx, idOf(rs.single[0]), name);
+      });
+      json(res, credentials, 201);
       return;
     }
     if (path == '/auth/login' && method == 'POST') {
@@ -302,12 +391,13 @@ Future<void> respond(HttpRequest req, Connection db) async {
       if (pw is! String || utf8.encode(pw).length > 72)
         throw ApiError(401, 'Credenciais inválidas.');
       final rs = await db.execute(
-        Sql.named(
-          '''SELECT p.id,p.nome FROM acecourt_credenciais c JOIN proprietarios p ON p.id=c.proprietario_id WHERE c.email=@email AND c.senha_hash=crypt(@senha,c.senha_hash)''',
-        ),
+        Sql.named('''
+          SELECT id, nome FROM proprietarios
+          WHERE lower(email) = @email AND senha_hash = crypt(@senha, senha_hash)
+        '''),
         parameters: {'email': email, 'senha': pw},
       );
-      if (rs.isEmpty) throw ApiError(401, 'E-mail ou senha incorretos.');
+      if (rs.length != 1) throw ApiError(401, 'E-mail ou senha incorretos.');
       json(res, await session(db, idOf(rs.single[0]), str(rs.single[1])));
       return;
     }

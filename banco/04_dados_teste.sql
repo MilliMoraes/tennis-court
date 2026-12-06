@@ -1,22 +1,8 @@
 BEGIN;
 
-INSERT INTO
-    proprietarios (nome, identificador_autenticacao)
-VALUES
-    ('Arena AceCourt (teste)', 'acecourt-demo-portal')
-ON CONFLICT (identificador_autenticacao) DO NOTHING;
-
-INSERT INTO
-    acecourt_credenciais (proprietario_id, email, senha_hash)
-SELECT
-    id,
-    'demo@acecourt.invalid',
-    crypt ('AceCourtDemo!2026', gen_salt ('bf', 12))
-FROM
-    proprietarios
-WHERE
-    identificador_autenticacao = 'acecourt-demo-portal'
-ON CONFLICT DO NOTHING;
+INSERT INTO proprietarios (nome, email, senha_hash)
+VALUES ('Arena AceCourt (teste)', 'demo@acecourt.invalid', crypt('AceCourtDemo!2026', gen_salt('bf', 12)))
+ON CONFLICT (lower(email)) DO NOTHING;
 
 INSERT INTO
     quadras (
@@ -90,7 +76,7 @@ FROM
             )
     ) AS v (nome, piso, coberta, luz, preco)
 WHERE
-    p.identificador_autenticacao = 'acecourt-demo-portal'
+    lower(p.email) = 'demo@acecourt.invalid'
     AND NOT EXISTS (
         SELECT
             1
@@ -128,7 +114,7 @@ FROM
     JOIN proprietarios p ON p.id = q.proprietario_id
     CROSS JOIN slots s
 WHERE
-    p.identificador_autenticacao = 'acecourt-demo-portal'
+    lower(p.email) = 'demo@acecourt.invalid'
     AND q.ativa
 ON CONFLICT (quadra_id, inicio) DO NOTHING;
 

@@ -18,10 +18,19 @@ const ink = Color(0xff212b27);
 const muted = Color(0xff53635c);
 const line = Color(0xffdce4df);
 const softGreen = Color(0xffeaf1ed);
-const base = String.fromEnvironment(
-  'ACECOURT_API',
-  defaultValue: 'http://127.0.0.1:8080',
-);
+const configuredApi = String.fromEnvironment('ACECOURT_API');
+final base = apiBase();
+
+String apiBase() {
+  if (configuredApi.isNotEmpty) {
+    return configuredApi.replaceFirst(RegExp(r'/+$'), '');
+  }
+  final host = Uri.base.host;
+  return host.isEmpty || const {'localhost', '127.0.0.1', '::1'}.contains(host)
+      ? 'http://127.0.0.1:8080'
+      : '${Uri.base.origin}/api';
+}
+
 typedef Json = Map<String, dynamic>;
 String txt(dynamic v) => v?.toString() ?? '';
 List<Json> items(dynamic v) =>
