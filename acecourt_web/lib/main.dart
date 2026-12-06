@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'checkout.dart';
+import 'auditoria.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -543,17 +545,54 @@ class _BookingState extends State<Booking> {
                   label: const Text('Copiar código'),
                 ),
                 const Text(
-                  'Checkout ainda não integrado. Nenhuma cobrança foi realizada. O código também poderá ser enviado por WhatsApp quando o pagamento for aprovado e o serviço estiver configurado.',
+                  'Prossiga para o pagamento para confirmar sua reserva.',
                 ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: const Text('Fechar'),
-            ),
-          ],
+          
+actions: [
+  TextButton(
+    onPressed: () => Navigator.pop(c),
+    child: const Text('Fechar'),
+  ),
+  FilledButton.icon(
+    icon: const Icon(Icons.payment),
+    label: const Text('Ir para pagamento'),
+    onPressed: () async {
+      final telefone = phone.text.trim();
+      Navigator.pop(c);
+
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => CheckoutScreen(
+          reservaId: txt(r['id']),
+          processar: (metodo, aprovar) async {
+            return await api(
+              'POST',
+              '/pagamentos',
+              data: {
+                'reservaId': r['id'],
+                'telefone': telefone,
+                'codigo': r['codigoAcesso'],
+                'metodo': metodo,
+                'simularAprovacao': aprovar,
+              },
+            );
+          },
+        ),
+      );
+
+      if (mounted) {
+        await load();
+      }
+    },
+  ),
+],
+
         ),
       );
     } catch (e) {
@@ -1018,7 +1057,27 @@ class _DashboardState extends State<Dashboard> {
                   } catch (_) {}
                   if (c.mounted) Navigator.pop(c);
                 },
+                
+                
                 child: const Text('Sair'),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.history),
+                label: const Text('Logs e auditoria'),
+                onPressed: () {
+                  Navigator.push(
+                    c,
+                    MaterialPageRoute(
+                      builder: (_) => AuditoriaScreen(
+                        consultar: () => api(
+                          'GET',
+                          '/proprietario/auditoria',
+                          token: token,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -1040,6 +1099,7 @@ class _DashboardState extends State<Dashboard> {
             ],
           ),
           const SizedBox(height: 15),
+
           if (error != null)
             Text(error!, style: const TextStyle(color: Colors.red)),
           if (busy) const LinearProgressIndicator(),
