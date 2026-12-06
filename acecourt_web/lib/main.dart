@@ -177,95 +177,137 @@ class AceCourt extends StatelessWidget {
 
 class Home extends StatelessWidget {
   const Home({super.key});
+
   @override
-  Widget build(BuildContext c) => Scaffold(
+  Widget build(BuildContext context) => Scaffold(
     appBar: bar('AceCourt'),
     body: page(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: green,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.sports_tennis, color: lime, size: 48),
-                const SizedBox(height: 15),
-                const Text(
-                  'Sua próxima partida\ncomeça aqui.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 42,
-                    fontWeight: FontWeight.w900,
-                    height: 1.12,
-                  ),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 720;
+          final lookup = _HomeAccess(
+            title: 'Já tem uma reserva?',
+            description: 'Consulte com seu telefone e código de acesso.',
+            icon: Icons.confirmation_number_outlined,
+            label: 'Consultar reserva',
+            onPressed: () => open(context, const Lookup()),
+          );
+          final owner = _HomeAccess(
+            title: 'Área do proprietário',
+            description: 'Gerencie suas quadras, horários e reservas.',
+            icon: Icons.business_outlined,
+            label: 'Entrar ou criar conta',
+            onPressed: () => open(context, const OwnerLogin()),
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: EdgeInsets.all(wide ? 52 : 24),
+                decoration: BoxDecoration(
+                  color: green,
+                  borderRadius: BorderRadius.circular(24),
                 ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Encontre uma quadra, escolha seu horário e reserve sem criar conta.',
-                  style: TextStyle(color: Colors.white70, fontSize: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.sports_tennis, color: lime, size: 36),
+                    const SizedBox(height: 20),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Text(
+                        'Sua próxima partida começa aqui.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: wide ? 54 : 36,
+                          fontWeight: FontWeight.w900,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Encontre uma quadra, escolha seu horário e reserve sem criar conta.',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 18,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: lime,
+                        foregroundColor: green,
+                      ),
+                      onPressed: () => open(context, const Catalog()),
+                      icon: const Icon(Icons.arrow_forward),
+                      label: const Text('Encontrar quadras'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: lime,
-                    foregroundColor: green,
-                  ),
-                  onPressed: () => open(c, const Catalog()),
-                  child: const Text('Encontrar quadras'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          panel(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Já tem uma reserva?',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Use seu telefone e código para consultar o agendamento.',
-                ),
+              ),
+              const SizedBox(height: 20),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: lookup),
+                    const SizedBox(width: 16),
+                    Expanded(child: owner),
+                  ],
+                )
+              else ...[
+                lookup,
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => open(c, const Lookup()),
-                  icon: const Icon(Icons.confirmation_number_outlined),
-                  label: const Text('Consultar reserva'),
-                ),
+                owner,
               ],
-            ),
-          ),
-          panel(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Área do proprietário',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Cadastre suas quadras, organize a agenda e acompanhe reservas.',
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () => open(c, const OwnerLogin()),
-                  icon: const Icon(Icons.business),
-                  label: const Text('Entrar ou criar conta'),
-                ),
-              ],
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
+    ),
+  );
+}
+
+class _HomeAccess extends StatelessWidget {
+  const _HomeAccess({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String title;
+  final String description;
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => panel(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: green,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(description, style: Theme.of(context).textTheme.bodyLarge),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: onPressed,
+          icon: Icon(icon),
+          label: Text(label),
+        ),
+      ],
     ),
   );
 }
