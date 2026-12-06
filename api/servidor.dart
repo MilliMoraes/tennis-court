@@ -726,6 +726,39 @@ Future<void> respond(HttpRequest req, Connection db) async {
       return;
     }
 
+    if (path == '/proprietario/relatorios/locacoes' && method == 'GET') {
+      final pid = await owner(req, db);
+      final inicio = day(q['inicio']);
+      final fim = day(q['fim']);
+      if (inicio.compareTo(fim) > 0) {
+        throw ApiError(
+          400,
+          'A data inicial deve ser anterior ou igual à final.',
+        );
+      }
+
+      final locacoes = await db.execute(
+        Sql.named('''
+          SELECT r.id, r.nome_cliente, r.telefone_normalizado,
+                 q.nome AS quadra, h.inicio, h.fim
+          FROM reservas r
+          JOIN horarios h ON h.id = r.horario_id
+          JOIN quadras q ON q.id = h.quadra_id
+          WHERE q.proprietario_id = @pid
+            AND r.status IN ('confirmada', 'concluida')
+            AND h.fim <= now()
+            AND h.inicio >=
+                (CAST(@inicio AS date)::timestamp AT TIME ZONE 'America/Sao_Paulo')
+            AND h.inicio <
+                ((CAST(@fim AS date) + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')
+          ORDER BY h.inicio DESC, r.id DESC
+        '''),
+        parameters: {'pid': pid, 'inicio': inicio, 'fim': fim},
+      );
+      json(res, locacoes.map(row).toList());
+      return;
+    }
+
     if (path == '/proprietario/auditoria' && method == 'GET') {
       final pid = await owner(req, db);
 

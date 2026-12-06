@@ -1496,6 +1496,11 @@ class _DashboardState extends State<Dashboard> {
                 runSpacing: 8,
                 children: [
                   OutlinedButton.icon(
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('Relatórios'),
+                    onPressed: () => open(c, RentalReport(token: token)),
+                  ),
+                  OutlinedButton.icon(
                     icon: const Icon(Icons.history),
                     label: const Text('Logs e auditoria'),
                     onPressed: () {
@@ -1660,6 +1665,154 @@ class _DashboardState extends State<Dashboard> {
                           : null,
                       subtitle: Text(
                         '${r['quadra']} · ${brDate(brTime(r['inicio']))} ${period(r)}\nContato: ${r['telefone_normalizado']}',
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class RentalReport extends StatefulWidget {
+  const RentalReport({super.key, required this.token});
+
+  final String token;
+
+  @override
+  State<RentalReport> createState() => _RentalReportState();
+}
+
+class _RentalReportState extends State<RentalReport> {
+  late DateTimeRange range;
+  List<Json>? rentals;
+  String? error;
+  bool loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = today();
+    range = DateTimeRange(
+      start: DateTime(current.year, current.month),
+      end: DateTime(current.year, current.month, current.day),
+    );
+  }
+
+  Future<void> selectPeriod() async {
+    final selected = await showDateRangePicker(
+      context: context,
+      initialDateRange: range,
+      firstDate: DateTime(1900),
+      lastDate: DateUtils.dateOnly(today()),
+      helpText: 'Selecionar período',
+      saveText: 'Aplicar',
+      cancelText: 'Voltar',
+      fieldStartLabelText: 'Data inicial',
+      fieldEndLabelText: 'Data final',
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      range = selected;
+      rentals = null;
+      error = null;
+    });
+  }
+
+  Future<void> generate() async {
+    setState(() {
+      loading = true;
+      rentals = null;
+      error = null;
+    });
+    try {
+      final query = Uri(
+        queryParameters: {'inicio': date(range.start), 'fim': date(range.end)},
+      ).query;
+      final list = items(
+        await api(
+          'GET',
+          '/proprietario/relatorios/locacoes?$query',
+          token: widget.token,
+        ),
+      );
+      if (mounted) setState(() => rentals = list);
+    } catch (e) {
+      if (mounted) {
+        setState(() => error = txt(e).replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: bar('Relatórios'),
+    body: page(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header(
+            'Locações realizadas',
+            'Consulte as locações e os clientes de cada período.',
+          ),
+          panel(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Período', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: loading ? null : selectPeriod,
+                      icon: const Icon(Icons.date_range_outlined),
+                      label: Text(
+                        '${brDate(range.start)} – ${brDate(range.end)}',
+                      ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: loading ? null : generate,
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: const Text('Gerar relatório'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (loading) const LinearProgressIndicator(),
+          if (error != null)
+            Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (rentals case final list?)
+            panel(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    list.length == 1 ? '1 locação' : '${list.length} locações',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  if (list.isEmpty)
+                    const Text('Nenhuma locação realizada nesse período.'),
+                  for (final rental in list)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.person_outline),
+                      title: Text(txt(rental['nome_cliente'])),
+                      subtitle: Text(
+                        '${rental['telefone_normalizado']}\n'
+                        '${rental['quadra']} · ${brDate(brTime(rental['inicio']))} · ${period(rental)}',
                       ),
                     ),
                 ],
