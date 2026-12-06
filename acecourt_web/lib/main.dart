@@ -861,41 +861,99 @@ class _OwnerLoginState extends State<OwnerLogin> {
   }
 
   @override
-  Widget build(BuildContext c) => Scaffold(
+  Widget build(BuildContext context) => Scaffold(
     appBar: bar('Área do proprietário'),
-    body: page(
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: panel(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              header(
-                signup ? 'Crie sua conta' : 'Bem-vindo de volta',
-                signup
-                    ? 'Cadastre-se como proprietário.'
-                    : 'Entre para administrar suas quadras.',
-              ),
-              if (signup) field(name, 'Nome completo ou estabelecimento'),
-              field(email, 'E-mail', keyboard: TextInputType.emailAddress),
-              field(pw, 'Senha', secret: true),
-              FilledButton(
-                onPressed: busy ? null : submit,
-                child: Text(
-                  busy
-                      ? 'Aguarde...'
-                      : signup
-                      ? 'Criar conta'
-                      : 'Entrar',
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SizedBox(
+              width: double.infinity,
+              child: Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  side: const BorderSide(color: Color(0xffdce5db)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      color: green,
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.sports_tennis,
+                            color: lime,
+                            size: 32,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            signup ? 'Crie sua conta' : 'Bem-vindo de volta',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            signup
+                                ? 'Cadastre-se para gerenciar suas quadras.'
+                                : 'Entre para administrar suas quadras.',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (signup)
+                            field(name, 'Nome completo ou estabelecimento'),
+                          field(
+                            email,
+                            'E-mail',
+                            keyboard: TextInputType.emailAddress,
+                          ),
+                          field(pw, 'Senha', secret: true),
+                          FilledButton(
+                            onPressed: busy ? null : submit,
+                            child: Text(
+                              busy
+                                  ? 'Aguarde...'
+                                  : signup
+                                  ? 'Criar conta'
+                                  : 'Entrar',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: busy
+                                ? null
+                                : () => setState(() => signup = !signup),
+                            child: Text(
+                              signup ? 'Já tenho conta' : 'Criar uma conta',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              TextButton(
-                onPressed: busy ? null : () => setState(() => signup = !signup),
-                child: Text(
-                  signup ? 'Já tenho conta' : 'Ainda não tenho conta',
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
