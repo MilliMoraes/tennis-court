@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'checkout.dart';
@@ -281,13 +280,6 @@ class Home extends StatelessWidget {
               ],
             ),
           );
-          final illustration = ExcludeSemantics(
-            child: SizedBox(
-              height: wide ? 328 : 135,
-              child: const CustomPaint(painter: _CourtIllustration()),
-            ),
-          );
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -295,17 +287,39 @@ class Home extends StatelessWidget {
                 borderRadius: BorderRadius.circular(24),
                 child: ColoredBox(
                   color: const Color(0xff172c26),
-                  child: wide
-                      ? Row(
-                          children: [
-                            Expanded(flex: 5, child: introduction),
-                            Expanded(flex: 4, child: illustration),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [introduction, illustration],
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Image.asset(
+                          'assets/images/banner_home.jpg',
+                          fit: BoxFit.cover,
+                          alignment: wide
+                              ? Alignment.centerRight
+                              : Alignment.center,
+                          excludeFromSemantics: true,
                         ),
+                      ),
+                      const Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xf0122720), Color(0x77122720)],
+                            ),
+                          ),
+                        ),
+                      ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: wide ? 328 : 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 620),
+                            child: introduction,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -348,46 +362,6 @@ class Home extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _CourtIllustration extends CustomPainter {
-  const _CourtIllustration();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width * .48, size.height * .5);
-    canvas.rotate(-.2);
-    final scale = min(size.width / 360, size.height / 205);
-    canvas.scale(scale);
-    final court = Rect.fromCenter(center: Offset.zero, width: 304, height: 155);
-    const surround = Rect.fromLTWH(-172, -95, 344, 190);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(surround, const Radius.circular(18)),
-      Paint()..color = const Color(0xff24463a),
-    );
-    canvas.drawRect(court, Paint()..color = const Color(0xff386b53));
-    final lines = Paint()
-      ..color = const Color(0xffd4e5d2)
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-    canvas.drawRect(court, lines);
-    for (final y in [-54.0, 54.0]) {
-      canvas.drawLine(Offset(court.left, y), Offset(court.right, y), lines);
-    }
-    canvas.drawRect(const Rect.fromLTRB(-82, -54, 82, 54), lines);
-    canvas.drawLine(const Offset(-82, 0), const Offset(82, 0), lines);
-    canvas.drawLine(const Offset(0, -84), const Offset(0, 84), lines);
-    canvas.drawCircle(
-      const Offset(112, -36),
-      9,
-      Paint()..color = const Color(0xffd7f68e),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_CourtIllustration oldDelegate) => false;
 }
 
 class _HomeAccess extends StatelessWidget {
@@ -732,6 +706,9 @@ class _BookingState extends State<Booking> {
                   barrierDismissible: false,
                   builder: (_) => CheckoutScreen(
                     reservaId: txt(r['id']),
+                    valorCentavos: int.tryParse(
+                      txt(widget.q['valorHoraCentavos']),
+                    ),
                     processar: (metodo, aprovar) async {
                       return await api(
                         'POST',

@@ -22,6 +22,8 @@ Responsável: Kelly Barbosa Botelho
 - Limite de duas reservas diárias por cliente.
 - Prevenção de reservas duplicadas.
 - Consulta de reservas por telefone e código.
+- Cancelamento pelo cliente ou proprietário, com liberação do horário e registro na auditoria.
+- Relatório de locações realizadas por período, com identificação dos clientes.
 - Expiração de reservas pendentes.
 - Sincronização automática da disponibilidade.
 - Avisos de novas reservas no painel.
@@ -50,7 +52,7 @@ Arquivos complementares:
 ## Integrações pendentes
 
 - Checkout e confirmação de pagamento: Milliany.
-- Regras e notificações de cancelamento: Geovanna.
+- Notificação ao cliente após cancelamento pelo proprietário.
 - Envio real de confirmação pelo WhatsApp:
   depende das credenciais da Meta e da confirmação
   do pagamento.
