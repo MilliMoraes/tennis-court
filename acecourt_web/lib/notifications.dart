@@ -1,53 +1,16 @@
 import 'package:flutter/material.dart';
 
-class CustomerActivity extends ChangeNotifier {
-  CustomerActivity() {
-    _guest.add('welcome', 'Boas-vindas!');
-  }
+class ActivityInboxScope extends InheritedWidget {
+  const ActivityInboxScope({required this.inbox, required super.child});
 
-  final _guest = ActivityInbox();
-  final _accounts = <String, ActivityInbox>{};
-  String? _id;
-  String? name;
+  final ActivityInbox inbox;
 
-  ActivityInbox get inbox => _accounts[_id] ?? _guest;
-
-  void signIn(String id, String customerName) {
-    _id = id;
-    name = customerName;
-    final current = _accounts.putIfAbsent(id, ActivityInbox.new);
-    current.add('welcome', 'Boas-vindas, $customerName!');
-    notifyListeners();
-  }
-
-  void signOut() {
-    _id = null;
-    name = null;
-    notifyListeners();
-  }
+  static ActivityInbox of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ActivityInboxScope>()!.inbox;
 
   @override
-  void dispose() {
-    _guest.dispose();
-    for (final account in _accounts.values) {
-      account.dispose();
-    }
-    super.dispose();
-  }
-}
-
-class CustomerActivityScope extends InheritedNotifier<CustomerActivity> {
-  const CustomerActivityScope({
-    required CustomerActivity activity,
-    required super.child,
-  }) : super(notifier: activity);
-
-  static CustomerActivity of(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<CustomerActivityScope>()!
-      .notifier!;
-
-  static CustomerActivity read(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<CustomerActivityScope>()!.notifier!;
+  bool updateShouldNotify(ActivityInboxScope oldWidget) =>
+      inbox != oldWidget.inbox;
 }
 
 class ActivityInbox extends ChangeNotifier {
