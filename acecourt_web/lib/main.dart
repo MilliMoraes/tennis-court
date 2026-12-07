@@ -1546,307 +1546,423 @@ class _DashboardState extends State<Dashboard> {
     }
   }
 
-  @override
-  Widget build(BuildContext c) => Scaffold(
-    appBar: bar('Painel do proprietário', inbox: inbox),
-    body: page(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: softGreen,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Olá, ${widget.session['nome']}',
-                  style: const TextStyle(
-                    color: ink,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Administre suas quadras e acompanhe a ocupação.',
-                  style: TextStyle(color: muted, fontSize: 16),
-                ),
-                const SizedBox(height: 20),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    Chip(
-                      avatar: const Icon(Icons.sports_tennis),
-                      label: Text('${courts.length} quadras'),
-                    ),
-                    Chip(
-                      avatar: const Icon(Icons.event_available_outlined),
-                      label: Text(
-                        '${reservations.where((r) => r['status'] == 'confirmada').length} confirmadas',
-                      ),
-                    ),
-                    ActionChip(
-                      avatar: const Icon(Icons.notifications_outlined),
-                      label: Text('$notices novos avisos'),
-                      onPressed: () => setState(() {
-                        tab = 2;
-                        notices = 0;
-                      }),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+  void selectSection(int index) {
+    setState(() => tab = index);
+    if (index == 1) loadAgenda();
+    if (index == 2) poll();
+  }
+
+  Future<void> signOut() async {
+    try {
+      await api('POST', '/auth/sair', token: token);
+    } catch (_) {}
+    if (mounted) Navigator.pop(context);
+  }
+
+  Widget menuItem({
+    required String label,
+    required IconData icon,
+    required VoidCallback onPressed,
+    bool? selected,
+    bool compact = false,
+  }) {
+    final title = Text(
+      label,
+      textAlign: compact ? TextAlign.center : TextAlign.start,
+    );
+    return Semantics(
+      selected: selected,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          backgroundColor: selected == true ? softGreen : null,
+          foregroundColor: selected == true ? green : ink,
+          textStyle: TextStyle(
+            fontWeight: selected == true ? FontWeight.w700 : FontWeight.w600,
           ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: compact ? Alignment.center : Alignment.centerLeft,
+          minimumSize: Size(0, compact ? 70 : 44),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        child: compact
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20),
+                  const SizedBox(height: 4),
+                  title,
+                ],
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 20),
+                  const SizedBox(width: 10),
+                  Flexible(child: title),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget navigationMenu({required bool compact}) {
+    final sections = [
+      for (final (index, label, icon) in const [
+        (0, 'Minhas quadras', Icons.sports_tennis),
+        (1, 'Agenda', Icons.calendar_month_outlined),
+        (2, 'Reservas', Icons.confirmation_number_outlined),
+      ])
+        menuItem(
+          label: label,
+          icon: icon,
+          selected: tab == index,
+          compact: compact,
+          onPressed: () => selectSection(index),
+        ),
+    ];
+    final shortcuts = [
+      menuItem(
+        label: 'Relatórios',
+        icon: Icons.receipt_long_outlined,
+        onPressed: () =>
+            open(context, RentalReport(token: token, inbox: inbox)),
+      ),
+      menuItem(
+        label: 'Auditoria',
+        icon: Icons.history,
+        onPressed: () => open(
+          context,
+          AuditoriaScreen(
+            consultar: () =>
+                api('GET', '/proprietario/auditoria', token: token),
+          ),
+        ),
+      ),
+    ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (compact)
+              Row(
+                children: [for (final item in sections) Expanded(child: item)],
+              )
+            else
+              ...sections,
+            const Divider(height: 16, indent: 8, endIndent: 8),
+            if (compact)
+              Row(
+                children: [for (final item in shortcuts) Expanded(child: item)],
+              )
+            else
+              ...shortcuts,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget toolsMenu({required bool compact}) => MenuAnchor(
+    menuChildren: [
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.chat_bubble_outline),
+        onPressed: () => open(
+          context,
+          WhatsAppSimuladoScreen(
+            consultar: () =>
+                api('GET', '/proprietario/notificacoes', token: token),
+          ),
+        ),
+        child: const Text('WhatsApp simulado'),
+      ),
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.science_outlined),
+        onPressed: () => open(
+          context,
+          TestesDemonstracaoScreen(
+            consultar: (rota) => api('GET', rota, token: token),
+          ),
+        ),
+        child: const Text('Testes demonstrativos'),
+      ),
+    ],
+    builder: (context, controller, child) {
+      void toggleMenu() {
+        if (controller.isOpen) {
+          controller.close();
+        } else {
+          controller.open();
+        }
+      }
+
+      return compact
+          ? IconButton(
+              tooltip: 'Ferramentas',
+              onPressed: toggleMenu,
+              icon: const Icon(Icons.more_vert),
+            )
+          : TextButton.icon(
+              onPressed: toggleMenu,
+              icon: const Icon(Icons.expand_more),
+              label: const Text('Ferramentas'),
+            );
+    },
+  );
+
+  Widget dashboardContent() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (error != null)
+        Text(error!, style: const TextStyle(color: Colors.red)),
+      if (busy) const LinearProgressIndicator(),
+      if (tab == 0)
+        panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (index, label, icon) in const [
-                    (0, 'Minhas quadras', Icons.sports_tennis),
-                    (1, 'Agenda', Icons.calendar_month_outlined),
-                    (2, 'Reservas', Icons.confirmation_number_outlined),
-                  ])
-                    ChoiceChip(
-                      avatar: Icon(icon, size: 18),
-                      label: Text(label),
-                      selected: tab == index,
-                      onSelected: (_) {
-                        setState(() => tab = index);
-                        if (index == 1) loadAgenda();
-                        if (index == 2) poll();
-                      },
-                    ),
-                ],
+              FilledButton.icon(
+                onPressed: busy ? null : () => edit(),
+                icon: const Icon(Icons.add),
+                label: const Text('Cadastrar quadra'),
               ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.receipt_long_outlined),
-                    label: const Text('Relatórios'),
-                    onPressed: () =>
-                        open(c, RentalReport(token: token, inbox: inbox)),
+              const SizedBox(height: 12),
+              if (courts.isEmpty) const Text('Nenhuma quadra cadastrada.'),
+              for (final q in courts)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.sports_tennis, color: green),
+                  title: Text(txt(q['nome'])),
+                  subtitle: Text(
+                    '${coverage(q)} · ${money(q['valorHoraCentavos'])}/h · ${q['ativa'] == true ? 'Ativa' : 'Inativa'}',
                   ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.chat_bubble_outline),
-                    label: const Text('WhatsApp simulado'),
-                    onPressed: () {
-                      Navigator.push(
-                        c,
-                        MaterialPageRoute(
-                          builder: (_) => WhatsAppSimuladoScreen(
-                            consultar: () => api(
-                              'GET',
-                              '/proprietario/notificacoes',
-                              token: token,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+                  trailing: IconButton(
+                    onPressed: () => edit(q),
+                    icon: const Icon(Icons.edit_outlined),
                   ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.science_outlined),
-                    label: const Text('Testes demonstrativos'),
-                    onPressed: () {
-                      Navigator.push(
-                        c,
-                        MaterialPageRoute(
-                          builder: (_) => TestesDemonstracaoScreen(
-                            consultar: (rota) => api('GET', rota, token: token),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.history),
-                    label: const Text('Logs e auditoria'),
-                    onPressed: () {
-                      Navigator.push(
-                        c,
-                        MaterialPageRoute(
-                          builder: (_) => AuditoriaScreen(
-                            consultar: () => api(
-                              'GET',
-                              '/proprietario/auditoria',
-                              token: token,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  TextButton.icon(
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Sair'),
-                    onPressed: () async {
-                      try {
-                        await api('POST', '/auth/sair', token: token);
-                      } catch (_) {}
-                      if (c.mounted) Navigator.pop(c);
-                    },
-                  ),
-                ],
-              ),
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-
-          if (error != null)
-            Text(error!, style: const TextStyle(color: Colors.red)),
-          if (busy) const LinearProgressIndicator(),
-          if (tab == 0)
-            panel(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FilledButton.icon(
-                    onPressed: busy ? null : () => edit(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Cadastrar quadra'),
+        ),
+      if (tab == 1)
+        panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (courts.isEmpty)
+                const Text('Cadastre uma quadra primeiro.')
+              else ...[
+                DropdownButton<String>(
+                  isExpanded: true,
+                  value: courtId,
+                  items: courts
+                      .map(
+                        (q) => DropdownMenuItem(
+                          value: txt(q['id']),
+                          child: Text(txt(q['nome'])),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    setState(() => courtId = v);
+                    loadAgenda();
+                  },
+                ),
+                OutlinedButton.icon(
+                  onPressed: pickDate,
+                  icon: const Icon(Icons.calendar_month),
+                  label: Text(brDate(day)),
+                ),
+                const SizedBox(height: 8),
+                DropdownButton<int>(
+                  value: hour,
+                  items: List.generate(
+                    24,
+                    (i) => DropdownMenuItem(
+                      value: i,
+                      child: Text('${i.toString().padLeft(2, '0')}:00'),
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  if (courts.isEmpty) const Text('Nenhuma quadra cadastrada.'),
-                  for (final q in courts)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.sports_tennis, color: green),
-                      title: Text(txt(q['nome'])),
-                      subtitle: Text(
-                        '${coverage(q)} · ${money(q['valorHoraCentavos'])}/h · ${q['ativa'] == true ? 'Ativa' : 'Inativa'}',
-                      ),
-                      trailing: IconButton(
-                        onPressed: () => edit(q),
-                        icon: const Icon(Icons.edit_outlined),
-                      ),
+                  onChanged: (v) => setState(() => hour = v),
+                ),
+                FilledButton.icon(
+                  onPressed: addHour,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Disponibilizar uma hora'),
+                ),
+                const Divider(height: 28),
+                if (agenda.isEmpty)
+                  const Text('Nenhum horário cadastrado para esta data.'),
+                for (final h in agenda)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(period(h)),
+                    subtitle: Text(
+                      h['reserva_id'] != null
+                          ? '${h['nome_cliente']} · ${h['status']}'
+                          : h['disponibilizado'] == true
+                          ? 'Disponível'
+                          : 'Bloqueado',
                     ),
-                ],
+                    trailing: Switch(
+                      value: h['disponibilizado'] == true,
+                      onChanged: h['reserva_id'] != null
+                          ? null
+                          : (v) => toggle(h, v),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      if (tab == 2)
+        panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Agendamentos recebidos',
+                style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
               ),
-            ),
-          if (tab == 1)
-            panel(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (courts.isEmpty)
-                    const Text('Cadastre uma quadra primeiro.')
-                  else ...[
-                    DropdownButton<String>(
-                      isExpanded: true,
-                      value: courtId,
-                      items: courts
-                          .map(
-                            (q) => DropdownMenuItem(
-                              value: txt(q['id']),
-                              child: Text(txt(q['nome'])),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        setState(() => courtId = v);
-                        loadAgenda();
-                      },
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: pickDate,
-                      icon: const Icon(Icons.calendar_month),
-                      label: Text(brDate(day)),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButton<int>(
-                      value: hour,
-                      items: List.generate(
-                        24,
-                        (i) => DropdownMenuItem(
-                          value: i,
-                          child: Text('${i.toString().padLeft(2, '0')}:00'),
-                        ),
-                      ),
-                      onChanged: (v) => setState(() => hour = v),
-                    ),
-                    FilledButton.icon(
-                      onPressed: addHour,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Disponibilizar uma hora'),
-                    ),
-                    const Divider(height: 28),
-                    if (agenda.isEmpty)
-                      const Text('Nenhum horário cadastrado para esta data.'),
-                    for (final h in agenda)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(period(h)),
-                        subtitle: Text(
-                          h['reserva_id'] != null
-                              ? '${h['nome_cliente']} · ${h['status']}'
-                              : h['disponibilizado'] == true
-                              ? 'Disponível'
-                              : 'Bloqueado',
-                        ),
-                        trailing: Switch(
-                          value: h['disponibilizado'] == true,
-                          onChanged: h['reserva_id'] != null
+              const SizedBox(height: 10),
+              if (reservations.isEmpty)
+                const Text('Nenhuma reserva registrada.'),
+              for (final r in reservations)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '${r['nome_cliente']} · ${reservationStatus(r['status'])}',
+                  ),
+                  trailing: r['pode_cancelar'] == true
+                      ? IconButton(
+                          tooltip: 'Cancelar reserva',
+                          onPressed: cancelling
                               ? null
-                              : (v) => toggle(h, v),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          if (tab == 2)
-            panel(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Agendamentos recebidos',
-                    style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+                              : () => cancelReservation(r),
+                          icon: const Icon(Icons.event_busy_outlined),
+                        )
+                      : null,
+                  subtitle: Text(
+                    '${r['quadra']} · ${brDate(brTime(r['inicio']))} ${period(r)}\nContato: ${r['telefone_normalizado']}',
                   ),
-                  const SizedBox(height: 10),
-                  if (reservations.isEmpty)
-                    const Text('Nenhuma reserva registrada.'),
-                  for (final r in reservations)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${r['nome_cliente']} · ${reservationStatus(r['status'])}',
-                      ),
-                      trailing: r['pode_cancelar'] == true
-                          ? IconButton(
-                              tooltip: 'Cancelar reserva',
-                              onPressed: cancelling
-                                  ? null
-                                  : () => cancelReservation(r),
-                              icon: const Icon(Icons.event_busy_outlined),
-                            )
-                          : null,
-                      subtitle: Text(
-                        '${r['quadra']} · ${brDate(brTime(r['inicio']))} ${period(r)}\nContato: ${r['telefone_normalizado']}',
-                      ),
-                    ),
-                ],
-              ),
+                ),
+            ],
+          ),
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 560;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Painel do proprietário'),
+        actions: [
+          NotificationBell(inbox),
+          toolsMenu(compact: compact),
+          if (compact)
+            IconButton(
+              tooltip: 'Sair',
+              onPressed: signOut,
+              icon: const Icon(Icons.logout),
+            )
+          else
+            TextButton.icon(
+              onPressed: signOut,
+              icon: const Icon(Icons.logout),
+              label: const Text('Sair'),
             ),
+          const SizedBox(width: 8),
         ],
       ),
-    ),
-  );
+      body: page(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: softGreen,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Olá, ${widget.session['nome']}',
+                    style: const TextStyle(
+                      color: ink,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Administre suas quadras e acompanhe a ocupação.',
+                    style: TextStyle(color: muted, fontSize: 16),
+                  ),
+                  const SizedBox(height: 20),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      Chip(
+                        avatar: const Icon(Icons.sports_tennis),
+                        label: Text('${courts.length} quadras'),
+                      ),
+                      Chip(
+                        avatar: const Icon(Icons.event_available_outlined),
+                        label: Text(
+                          '${reservations.where((r) => r['status'] == 'confirmada').length} confirmadas',
+                        ),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.notifications_outlined),
+                        label: Text('$notices novos avisos'),
+                        onPressed: () => setState(() {
+                          tab = 2;
+                          notices = 0;
+                        }),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 800) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      navigationMenu(compact: true),
+                      const SizedBox(height: 16),
+                      dashboardContent(),
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 208, child: navigationMenu(compact: false)),
+                    const SizedBox(width: 20),
+                    Expanded(child: dashboardContent()),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class RentalReport extends StatefulWidget {
