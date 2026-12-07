@@ -65,6 +65,7 @@ void main() {
     expect(find.text('Encontrar quadras'), findsOneWidget);
     expect(find.text('Consultar reserva'), findsOneWidget);
     expect(find.text('Entrar ou criar conta'), findsOneWidget);
+    expect(find.text('Área do cliente'), findsNothing);
   });
 
   testWidgets('Cliente consulta reserva sem login', (

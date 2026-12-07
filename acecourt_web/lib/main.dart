@@ -171,7 +171,7 @@ AppBar bar(String title, {ActivityInbox? inbox}) => AppBar(
   actions: [
     Builder(
       builder: (context) =>
-          NotificationBell(inbox ?? CustomerActivityScope.of(context).inbox),
+          NotificationBell(inbox ?? ActivityInboxScope.of(context)),
     ),
   ],
 );
@@ -185,11 +185,11 @@ class AceCourt extends StatefulWidget {
 }
 
 class _AceCourtState extends State<AceCourt> {
-  final activity = CustomerActivity();
+  final inbox = ActivityInbox()..add('welcome', 'Boas-vindas!');
 
   @override
   void dispose() {
-    activity.dispose();
+    inbox.dispose();
     super.dispose();
   }
 
@@ -266,8 +266,7 @@ class _AceCourtState extends State<AceCourt> {
       ),
       fontFamily: 'Arial',
     ),
-    builder: (_, child) =>
-        CustomerActivityScope(activity: activity, child: child!),
+    builder: (_, child) => ActivityInboxScope(inbox: inbox, child: child!),
     home: const Home(),
   );
 }
@@ -383,37 +382,12 @@ class Home extends StatelessWidget {
                       ),
                       SizedBox(
                         width: width,
-                        child: Builder(
-                          builder: (context) {
-                            final activity = CustomerActivityScope.of(context);
-                            final customer = activity.name;
-                            return _HomeAccess(
-                              title: customer == null
-                                  ? 'Área do cliente'
-                                  : 'Olá, $customer',
-                              description: 'Acompanhe as notificações das suas reservas.',
-                              icon: Icons.person_outline,
-                              label: customer == null
-                                  ? 'Entrar como cliente'
-                                  : 'Sair da conta',
-                              onPressed: customer == null
-                                  ? () => open(
-                                      context,
-                                      const AccountLogin(customer: true),
-                                    )
-                                  : activity.signOut,
-                            );
-                          },
-                        ),
-                      ),
-                      SizedBox(
-                        width: width,
                         child: _HomeAccess(
                           title: 'Área do proprietário',
                           description: 'Gerencie quadras, horários e reservas.',
                           icon: Icons.calendar_month_outlined,
                           label: 'Entrar ou criar conta',
-                          onPressed: () => open(context, const AccountLogin()),
+                          onPressed: () => open(context, const OwnerLogin()),
                           secondaryLabel: 'Acessar demonstração sem senha',
                           onSecondaryPressed: () => enterDemo(context),
                         ),
@@ -643,7 +617,6 @@ class _BookingState extends State<Booking> {
   @override
   void initState() {
     super.initState();
-    name.text = CustomerActivityScope.read(context).name ?? '';
     load();
     timer = Timer.periodic(
       const Duration(seconds: 2),
@@ -715,7 +688,7 @@ class _BookingState extends State<Booking> {
       notify(context, 'Informe nome completo e telefone.');
       return;
     }
-    final inbox = CustomerActivityScope.read(context).inbox;
+    final inbox = ActivityInboxScope.of(context);
     setState(() => sending = true);
     try {
       final r = Map<String, dynamic>.from(
@@ -1084,7 +1057,7 @@ class _LookupState extends State<Lookup> {
             result = {...reservation, ...Map<String, dynamic>.from(cancelled)},
       );
       notify(context, 'Reserva cancelada.');
-      CustomerActivityScope.read(context).inbox.add(
+      ActivityInboxScope.of(context).add(
         'cancelled-${reservation['id']}',
         'Reserva nº ${reservation['id']} cancelada.',
       );
@@ -1152,14 +1125,13 @@ class _LookupState extends State<Lookup> {
   );
 }
 
-class AccountLogin extends StatefulWidget {
-  const AccountLogin({super.key, this.customer = false});
-  final bool customer;
+class OwnerLogin extends StatefulWidget {
+  const OwnerLogin({super.key});
   @override
-  State<AccountLogin> createState() => _AccountLoginState();
+  State<OwnerLogin> createState() => _OwnerLoginState();
 }
 
-class _AccountLoginState extends State<AccountLogin> {
+class _OwnerLoginState extends State<OwnerLogin> {
   bool signup = false, busy = false;
   final name = TextEditingController(),
       email = TextEditingController(),
@@ -1178,18 +1150,12 @@ class _AccountLoginState extends State<AccountLogin> {
       final r = Map<String, dynamic>.from(
         await api(
           'POST',
-          '/${widget.customer ? 'cliente' : 'auth'}/${signup ? 'cadastro' : 'login'}',
+          signup ? '/auth/cadastro' : '/auth/login',
           data: {'nome': name.text, 'email': email.text, 'senha': pw.text},
         ),
       );
       if (mounted) {
         pw.clear();
-        if (widget.customer) {
-          CustomerActivityScope.read(context)
-              .signIn(txt(r['id']), txt(r['nome']));
-          Navigator.pop(context);
-          return;
-        }
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => Dashboard(session: r)),
@@ -1204,7 +1170,7 @@ class _AccountLoginState extends State<AccountLogin> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: bar(widget.customer ? 'Área do cliente' : 'Área do proprietário'),
+    appBar: bar('Área do proprietário'),
     body: SafeArea(
       child: Center(
         child: SingleChildScrollView(
@@ -1246,9 +1212,7 @@ class _AccountLoginState extends State<AccountLogin> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            widget.customer
-                                ? 'Acompanhe as notificações das suas reservas.'
-                                : signup
+                            signup
                                 ? 'Cadastre-se para gerenciar suas quadras.'
                                 : 'Entre para administrar suas quadras.',
                             style: const TextStyle(color: ink, fontSize: 16),
@@ -1262,12 +1226,7 @@ class _AccountLoginState extends State<AccountLogin> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (signup)
-                            field(
-                              name,
-                              widget.customer
-                                  ? 'Nome completo'
-                                  : 'Nome completo ou estabelecimento',
-                            ),
+                            field(name, 'Nome completo ou estabelecimento'),
                           field(
                             email,
                             'E-mail',
