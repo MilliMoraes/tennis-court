@@ -37,7 +37,7 @@ dart --version
 No terminal, rode:
 
 ```bash
-git clone --branch feature/migracao-flutter-web https://github.com/MilliMoraes/tennis-court.git
+git clone https://github.com/MilliMoraes/tennis-court.git
 cd tennis-court
 ```
 
