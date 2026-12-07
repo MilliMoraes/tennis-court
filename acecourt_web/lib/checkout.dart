@@ -28,6 +28,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String? referencia;
   String? erro;
   int? valor;
+  bool? notificacaoSimulada;
 
   Future<void> pagar(bool aprovar) async {
     if (carregando || status == 'aprovado') return;
@@ -46,6 +47,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         status = resultado['status']?.toString();
         referencia = resultado['referencia']?.toString();
         valor = int.tryParse(resultado['valorCentavos'].toString());
+        notificacaoSimulada = resultado['notificacaoSimulada'] == true;
       });
     } catch (e) {
       if (mounted) {
@@ -376,6 +378,23 @@ const Text(
                           aprovado
                               ? 'Reserva confirmada.'
                               : 'Tente novamente dentro do prazo.',
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        Text(
+                          aprovado
+                              ? (notificacaoSimulada == true
+                                    ? 'Confirmação registrada no histórico do WhatsApp simulado.'
+                                    : 'Nenhuma mensagem foi registrada. O consentimento para WhatsApp não foi marcado na reserva.')
+                              : 'Nenhuma confirmação de reserva foi gerada porque o pagamento foi recusado.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: aprovado && notificacaoSimulada == true
+                                ? Colors.green.shade800
+                                : Colors.black54,
+                          ),
                         ),
 
                         if (valor != null)
