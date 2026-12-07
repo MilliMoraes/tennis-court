@@ -53,7 +53,6 @@ cd tennis-court
    2. [`02_trava_anti_duplicidade.sql`](banco/02_trava_anti_duplicidade.sql)
    3. [`03_portal.sql`](banco/03_portal.sql)
    4. [`04_whatsapp_simulado.sql`](banco/04_whatsapp_simulado.sql)
-   5. [`05_clientes.sql`](banco/05_clientes.sql)
 
    Se o banco já está configurado, execute as migrações pendentes dessa lista.
 
@@ -71,7 +70,7 @@ Na raiz do repositório, rode os comandos abaixo. O primeiro pede a senha que a 
 ```bash
 sudo -u postgres psql -c '\password postgres'
 sudo -u postgres createdb acecourt
-cat banco/01_modelagem.sql banco/02_trava_anti_duplicidade.sql banco/03_portal.sql banco/04_whatsapp_simulado.sql banco/05_clientes.sql | sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d acecourt
+cat banco/01_modelagem.sql banco/02_trava_anti_duplicidade.sql banco/03_portal.sql banco/04_whatsapp_simulado.sql | sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d acecourt
 ```
 
 ## 4. Inicie a API

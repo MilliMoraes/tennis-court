@@ -58,7 +58,6 @@ Future<void> checkDatabase(Connection db) async {
     'ocupacoes_horario': '02_trava_anti_duplicidade.sql',
     'acecourt_sessoes': '03_portal.sql',
     'acecourt_confirmacoes': '03_portal.sql',
-    'acecourt_clientes': '05_clientes.sql',
     'acecourt_notificacoes': '04_whatsapp_simulado.sql',
   };
   final tables = await db.execute('''
@@ -386,55 +385,6 @@ Future<void> respond(
     if (path == '/health' && method == 'GET') {
       await db.execute('SELECT 1');
       json(res, {'ok': true});
-      return;
-    }
-    if (method == 'POST' &&
-        (path == '/cliente/cadastro' || path == '/cliente/login')) {
-      final registration = path == '/cliente/cadastro';
-      final data = await body(req);
-      final email = requiredText(data['email'], 'e-mail', 254).toLowerCase();
-      final password = data['senha'];
-      if (password is! String ||
-          password.length < 8 ||
-          utf8.encode(password).length > 72) {
-        throw ApiError(
-          400,
-          'Use uma senha com pelo menos 8 caracteres e até 72 bytes.',
-        );
-      }
-      if (registration &&
-          !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-        throw ApiError(400, 'E-mail inválido.');
-      }
-      final rows = await db.execute(
-        Sql.named(
-          registration
-              ? '''
-              INSERT INTO acecourt_clientes (nome, email, senha_hash)
-              VALUES (@nome, @email, crypt(@senha, gen_salt('bf', 12)))
-              ON CONFLICT (lower(email)) DO NOTHING
-              RETURNING id, nome
-              '''
-              : '''
-              SELECT id, nome FROM acecourt_clientes
-              WHERE lower(email) = @email AND senha_hash = crypt(@senha, senha_hash)
-              ''',
-        ),
-        parameters: {
-          'email': email,
-          'senha': password,
-          if (registration) 'nome': requiredText(data['nome'], 'nome'),
-        },
-      );
-      if (rows.isEmpty) {
-        throw registration
-            ? ApiError(409, 'Já existe uma conta com este e-mail.')
-            : ApiError(401, 'E-mail ou senha incorretos.');
-      }
-      json(res, {
-        'id': str(rows.single[0]),
-        'nome': rows.single[1],
-      }, registration ? 201 : 200);
       return;
     }
     if (path == '/auth/demo/status' && method == 'GET') {
@@ -1090,17 +1040,6 @@ Future<void> respond(
       );
 
       json(res, registros.map(row).toList());
-      return;
-    }
-
-    if (path == '/proprietario/notificacoes/cadastros' && method == 'GET') {
-      await owner(req, db);
-      final registrations = await db.execute(
-        'SELECT id FROM acecourt_clientes ORDER BY id DESC LIMIT 50',
-      );
-      json(res, [
-        for (final registration in registrations) str(registration[0]),
-      ]);
       return;
     }
 
