@@ -37,7 +37,7 @@ dart --version
 No terminal, rode:
 
 ```bash
-git clone --branch feature/migracao-flutter-web https://github.com/MilliMoraes/tennis-court.git
+git clone https://github.com/MilliMoraes/tennis-court.git
 cd tennis-court
 ```
 
@@ -52,9 +52,10 @@ cd tennis-court
    1. [`01_modelagem.sql`](banco/01_modelagem.sql)
    2. [`02_trava_anti_duplicidade.sql`](banco/02_trava_anti_duplicidade.sql)
    3. [`03_portal.sql`](banco/03_portal.sql)
-   4. [`05_clientes.sql`](banco/05_clientes.sql)
+   4. [`04_whatsapp_simulado.sql`](banco/04_whatsapp_simulado.sql)
+   5. [`05_clientes.sql`](banco/05_clientes.sql)
 
-   Se o banco já está configurado, execute apenas `05_clientes.sql` para habilitar as contas de cliente.
+   Se o banco já está configurado, execute as migrações pendentes dessa lista.
 
 **Linux**
 
@@ -70,7 +71,7 @@ Na raiz do repositório, rode os comandos abaixo. O primeiro pede a senha que a 
 ```bash
 sudo -u postgres psql -c '\password postgres'
 sudo -u postgres createdb acecourt
-cat banco/01_modelagem.sql banco/02_trava_anti_duplicidade.sql banco/03_portal.sql banco/05_clientes.sql | sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d acecourt
+cat banco/01_modelagem.sql banco/02_trava_anti_duplicidade.sql banco/03_portal.sql banco/04_whatsapp_simulado.sql banco/05_clientes.sql | sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d acecourt
 ```
 
 ## 4. Inicie a API

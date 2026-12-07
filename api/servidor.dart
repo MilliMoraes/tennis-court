@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -60,6 +59,7 @@ Future<void> checkDatabase(Connection db) async {
     'acecourt_sessoes': '03_portal.sql',
     'acecourt_confirmacoes': '03_portal.sql',
     'acecourt_clientes': '05_clientes.sql',
+    'acecourt_notificacoes': '04_whatsapp_simulado.sql',
   };
   final tables = await db.execute('''
     SELECT nome
@@ -112,14 +112,28 @@ Future<void> checkDatabase(Connection db) async {
   }
 }
 
+bool isLoopbackRequest(HttpRequest req) {
+  final address = req.connectionInfo?.remoteAddress.address ?? '';
+  return const {
+    '127.0.0.1',
+    '::1',
+    'localhost',
+    '::ffff:127.0.0.1',
+  }.contains(address);
+}
+
 Future<void> main() async {
   Connection? db;
-  Connection? waDb;
   HttpServer? server;
-  Timer? waTimer;
   try {
     final origins = parseCorsOrigins();
     final host = env['ACECOURT_API_HOST'] ?? '127.0.0.1';
+    final demoMode = env['ACECOURT_DEMO_MODE'] == 'true';
+    if (demoMode && !const {'127.0.0.1', 'localhost', '::1'}.contains(host)) {
+      throw const FormatException(
+        'O modo demonstração só pode ser usado com a API em endereço local.',
+      );
+    }
     final port = configuredPort(
       'ACECOURT_API_PORT',
       env['ACECOURT_API_PORT'] ?? env['PORT'] ?? '8080',
@@ -129,31 +143,11 @@ Future<void> main() async {
     await checkDatabase(connection);
     server = await HttpServer.bind(host, port);
     print('AceCourt API: http://$host:${server.port}');
-    if ([
-      'ACECOURT_WA_TOKEN',
-      'ACECOURT_WA_PHONE_ID',
-      'ACECOURT_WA_TEMPLATE',
-      'ACECOURT_WA_VERSION',
-    ].every((k) => (env[k] ?? '').isNotEmpty)) {
-      final queueConnection = await connect();
-      waDb = queueConnection;
-      var busy = false;
-      waTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
-        if (busy) return;
-        busy = true;
-        try {
-          await sendConfirmations(queueConnection);
-        } catch (_) {
-          stderr.writeln('Falha na fila de confirmações.');
-        } finally {
-          busy = false;
-        }
-      });
-      print('Fila WhatsApp habilitada.');
-    } else {
-      print(
-        'WhatsApp não configurado: confirmações permanecem na fila; nenhum envio real.',
-      );
+    print(
+      'WhatsApp em modo de demonstração: mensagens serão apenas registradas no banco.',
+    );
+    if (demoMode) {
+      print('Acesso automático de demonstração habilitado (somente local).');
     }
     await for (final req in server) {
       await respond(req, connection, origins);
@@ -167,9 +161,7 @@ Future<void> main() async {
     );
     exitCode = 1;
   } finally {
-    waTimer?.cancel();
     await server?.close(force: true);
-    await waDb?.close();
     await db?.close();
   }
 }
@@ -272,7 +264,19 @@ Future<Map<String, Object?>> cancelReservation(
   final access = byOwner ? 'q.proprietario_id = @owner' : reservationAccess;
   final locked = await tx.execute(
     Sql.named('''
-      SELECT r.status
+      SELECT
+        r.status,
+        r.nome_cliente,
+        r.telefone_normalizado,
+        q.nome,
+        to_char(
+          h.inicio AT TIME ZONE 'America/Sao_Paulo',
+          'DD/MM/YYYY "às" HH24:MI'
+        ) AS inicio_local,
+        EXISTS(
+          SELECT 1 FROM acecourt_confirmacoes c
+          WHERE c.reserva_id = r.id
+        ) AS whatsapp_aceito
       FROM reservas r
       JOIN horarios h ON h.id = r.horario_id
       JOIN quadras q ON q.id = h.quadra_id
@@ -312,6 +316,35 @@ Future<Map<String, Object?>> cancelReservation(
         'motivo': reason,
       },
     );
+
+    if (locked.single[5] == true) {
+      final nome = str(locked.single[1]);
+      final telefone = '55${str(locked.single[2])}';
+      final quadra = str(locked.single[3]);
+      final inicio = str(locked.single[4]);
+      final origem = byOwner ? 'proprietário' : 'cliente';
+      final motivo = reason == null || reason.trim().isEmpty
+          ? 'Não informado'
+          : reason.trim();
+      final mensagem = [
+        'Olá, $nome! Sua reserva no AceCourt foi cancelada.',
+        'Quadra: $quadra',
+        'Data e horário: $inicio',
+        'Cancelamento solicitado por: $origem.',
+        'Motivo: $motivo',
+      ].join('\n');
+
+      await tx.execute(
+        Sql.named('''
+          INSERT INTO acecourt_notificacoes (
+            reserva_id, telefone_destino, tipo, mensagem
+          )
+          VALUES (@id, @telefone, 'reserva_cancelada', @mensagem)
+        '''),
+        parameters: {'id': id, 'telefone': telefone, 'mensagem': mensagem},
+      );
+    }
+
     await tx.execute(
       Sql.named('''
         UPDATE acecourt_confirmacoes SET codigo_pendente = NULL
@@ -402,6 +435,44 @@ Future<void> respond(
         'id': str(rows.single[0]),
         'nome': rows.single[1],
       }, registration ? 201 : 200);
+      return;
+    }
+    if (path == '/auth/demo/status' && method == 'GET') {
+      json(res, {
+        'enabled':
+            env['ACECOURT_DEMO_MODE'] == 'true' && isLoopbackRequest(req),
+      });
+      return;
+    }
+    if (path == '/auth/demo' && method == 'POST') {
+      if (env['ACECOURT_DEMO_MODE'] != 'true' || !isLoopbackRequest(req)) {
+        throw ApiError(404, 'Modo demonstração indisponível.');
+      }
+      final rs = await db.execute(
+        Sql.named('''
+          SELECT DISTINCT p.id, p.nome
+          FROM proprietarios p
+          JOIN quadras q ON q.proprietario_id = p.id
+          WHERE lower(btrim(q.nome)) = lower(@nome)
+            AND q.ativa = TRUE
+          ORDER BY p.id
+          LIMIT 2
+        '''),
+        parameters: {'nome': '01 - Central (teste)'},
+      );
+      if (rs.isEmpty) {
+        throw ApiError(
+          404,
+          'Não encontrei a conta proprietária da quadra 01 - Central (teste).',
+        );
+      }
+      if (rs.length > 1) {
+        throw ApiError(
+          409,
+          'Há mais de uma conta proprietária para a quadra de teste.',
+        );
+      }
+      json(res, await session(db, idOf(rs.single[0]), str(rs.single[1])));
       return;
     }
     if (path == '/auth/cadastro' && method == 'POST') {
@@ -717,10 +788,23 @@ Future<void> respond(
       final resultado = await db.runTx((tx) async {
         final reservas = await tx.execute(
           Sql.named('''
-            SELECT r.id, r.status, q.valor_hora_centavos
+            SELECT
+              r.id,
+              r.status,
+              q.valor_hora_centavos,
+              r.nome_cliente,
+              r.telefone_normalizado,
+              q.nome,
+              to_char(
+                h.inicio AT TIME ZONE 'America/Sao_Paulo',
+                'DD/MM/YYYY "às" HH24:MI'
+              ) AS inicio_local,
+              c.codigo_pendente,
+              (c.reserva_id IS NOT NULL) AS whatsapp_aceito
             FROM reservas r
             JOIN horarios h ON h.id = r.horario_id
             JOIN quadras q ON q.id = h.quadra_id
+            LEFT JOIN acecourt_confirmacoes c ON c.reserva_id = r.id
             WHERE r.id = @id
               AND r.telefone_normalizado = @tel
               AND r.hash_codigo_acesso =
@@ -797,6 +881,43 @@ Future<void> respond(
           parameters: {'id': rid, 'tipo': 'pagamento_${pagamento.status}'},
         );
 
+        if (pagamento.status == 'aprovado' && reserva[8] == true) {
+          final nome = str(reserva[3]);
+          final telefone = '55${str(reserva[4])}';
+          final quadra = str(reserva[5]);
+          final inicio = str(reserva[6]);
+          final codigoReserva = str(reserva[7]);
+          final codigoText = codigoReserva.isEmpty
+              ? ''
+              : '\nCódigo de acesso: $codigoReserva\n'
+                    'Guarde este código para consultar ou cancelar sua reserva.';
+          final mensagem = [
+            'Olá, $nome! Seu pagamento foi aprovado e sua reserva no AceCourt está confirmada.',
+            'Quadra: $quadra',
+            'Data e horário: $inicio',
+            if (codigoText.isNotEmpty) codigoText.trim(),
+          ].join('\n');
+
+          await tx.execute(
+            Sql.named('''
+              INSERT INTO acecourt_notificacoes (
+                reserva_id, telefone_destino, tipo, mensagem
+              )
+              VALUES (@id, @telefone, 'reserva_confirmada', @mensagem)
+            '''),
+            parameters: {'id': rid, 'telefone': telefone, 'mensagem': mensagem},
+          );
+
+          await tx.execute(
+            Sql.named('''
+              UPDATE acecourt_confirmacoes
+              SET codigo_pendente = NULL
+              WHERE reserva_id = @id
+            '''),
+            parameters: {'id': rid},
+          );
+        }
+
         return {
           'id': str(registros.single[0]),
           'reservaId': str(rid),
@@ -856,7 +977,23 @@ Future<void> respond(
       final code = requiredText(b['codigo'], 'código de acesso', 200);
       final rs = await db.execute(
         Sql.named(
-          '''SELECT r.id,r.status,r.nome_cliente,h.inicio,h.fim,q.nome AS quadra,q.valor_hora_centavos,c.status_envio, (${cancellationCondition(byOwner: false)}) AS pode_cancelar, h.inicio - interval '24 hours' AS prazo_cancelamento FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id LEFT JOIN acecourt_confirmacoes c ON c.reserva_id=r.id WHERE $reservationAccess''',
+          '''SELECT r.id,r.status,r.nome_cliente,h.inicio,h.fim,q.nome AS quadra,q.valor_hora_centavos,
+            CASE
+              WHEN EXISTS (
+                SELECT 1 FROM acecourt_notificacoes n WHERE n.reserva_id = r.id
+              ) THEN 'mensagem simulada registrada'
+              WHEN c.reserva_id IS NOT NULL AND r.status = 'expirada'
+                THEN 'não enviada: reserva expirada'
+              WHEN c.reserva_id IS NOT NULL THEN 'aguardando evento'
+              ELSE 'não solicitado'
+            END AS status_envio,
+            (${cancellationCondition(byOwner: false)}) AS pode_cancelar,
+            h.inicio - interval '24 hours' AS prazo_cancelamento
+            FROM reservas r
+            JOIN horarios h ON h.id=r.horario_id
+            JOIN quadras q ON q.id=h.quadra_id
+            LEFT JOIN acecourt_confirmacoes c ON c.reserva_id=r.id
+            WHERE $reservationAccess''',
         ),
         parameters: {'tel': tel, 'codigo': code},
       );
@@ -896,6 +1033,35 @@ Future<void> respond(
         parameters: {'pid': pid, 'inicio': inicio, 'fim': fim},
       );
       json(res, locacoes.map(row).toList());
+      return;
+    }
+
+    if (path == '/proprietario/notificacoes' && method == 'GET') {
+      final pid = await owner(req, db);
+      final registros = await db.execute(
+        Sql.named('''
+          SELECT
+            n.id,
+            n.reserva_id,
+            n.telefone_destino,
+            n.tipo,
+            n.mensagem,
+            n.canal,
+            n.status,
+            n.criado_em,
+            r.nome_cliente,
+            q.nome AS quadra
+          FROM acecourt_notificacoes n
+          JOIN reservas r ON r.id = n.reserva_id
+          JOIN horarios h ON h.id = r.horario_id
+          JOIN quadras q ON q.id = h.quadra_id
+          WHERE q.proprietario_id = @pid
+          ORDER BY n.criado_em DESC, n.id DESC
+          LIMIT 200
+        '''),
+        parameters: {'pid': pid},
+      );
+      json(res, registros.map(row).toList());
       return;
     }
 
@@ -943,7 +1109,7 @@ Future<void> respond(
       final pid = await owner(req, db);
       final rs = await db.execute(
         Sql.named(
-          '''SELECT r.id,r.nome_cliente,r.telefone_normalizado,r.status,h.inicio,h.fim,q.nome AS quadra, (${cancellationCondition(byOwner: true)}) AS pode_cancelar FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id WHERE q.proprietario_id=@pid AND r.status IN ('pendente','confirmada','concluida','cancelada') ORDER BY r.criada_em DESC LIMIT 200''',
+          '''SELECT r.id,r.nome_cliente,r.telefone_normalizado,r.status,h.inicio,h.fim,q.nome AS quadra, (${cancellationCondition(byOwner: true)}) AS pode_cancelar FROM reservas r JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id WHERE q.proprietario_id=@pid AND r.status IN ('pendente','confirmada','concluida','cancelada','expirada') ORDER BY r.criada_em DESC LIMIT 200''',
         ),
         parameters: {'pid': pid},
       );
@@ -968,74 +1134,5 @@ Future<void> respond(
     json(res, {'erro': 'Falha interna.'}, 500);
   } finally {
     await res.close();
-  }
-}
-
-Future<void> sendConfirmations(Connection db) async {
-  await expire(db);
-  final rs = await db.execute(
-    '''SELECT c.reserva_id,c.codigo_pendente,r.telefone_normalizado,q.nome,h.inicio FROM acecourt_confirmacoes c JOIN reservas r ON r.id=c.reserva_id JOIN horarios h ON h.id=r.horario_id JOIN quadras q ON q.id=h.quadra_id WHERE c.status_envio='pendente' AND c.codigo_pendente IS NOT NULL AND r.status='confirmada' AND EXISTS(SELECT 1 FROM pagamentos p WHERE p.reserva_id=r.id AND p.status='aprovado') LIMIT 10''',
-  );
-  for (final r in rs) {
-    final id = idOf(r[0]);
-    final code = str(r[1]);
-    final to = '55${phone(r[2])}';
-    final claimed = await db.execute(
-      Sql.named(
-        "UPDATE acecourt_confirmacoes SET status_envio='falhou' WHERE reserva_id=@id AND status_envio='pendente' AND codigo_pendente IS NOT NULL RETURNING reserva_id",
-      ),
-      parameters: {'id': id},
-    );
-    if (claimed.isEmpty) continue;
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final version = env['ACECOURT_WA_VERSION']!;
-      final phoneId = env['ACECOURT_WA_PHONE_ID']!;
-      final request = await client.postUrl(
-        Uri.https('graph.facebook.com', '/$version/$phoneId/messages'),
-      );
-      request.headers.set(
-        'Authorization',
-        'Bearer ${env['ACECOURT_WA_TOKEN']}',
-      );
-      request.headers.contentType = ContentType.json;
-      request.write(
-        jsonEncode({
-          'messaging_product': 'whatsapp',
-          'to': to,
-          'type': 'template',
-          'template': {
-            'name': env['ACECOURT_WA_TEMPLATE'],
-            'language': {'code': 'pt_BR'},
-            'components': [
-              {
-                'type': 'body',
-                'parameters': [
-                  {'type': 'text', 'text': str(r[3])},
-                  {'type': 'text', 'text': code},
-                ],
-              },
-            ],
-          },
-        }),
-      );
-      final response = await request.close().timeout(
-        const Duration(seconds: 15),
-      );
-      await response.drain<void>().timeout(const Duration(seconds: 15));
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        await db.execute(
-          Sql.named(
-            "UPDATE acecourt_confirmacoes SET status_envio='aceito',codigo_pendente=NULL,enviado_em=now() WHERE reserva_id=@id",
-          ),
-          parameters: {'id': id},
-        );
-      }
-    } catch (_) {
-      stderr.writeln('Confirmação WhatsApp não aceita; revisar fila.');
-    } finally {
-      client.close(force: true);
-    }
   }
 }

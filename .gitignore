@@ -4,6 +4,7 @@
 .flutter-plugins-dependencies
 .pub/
 .pub-cache/
+.packages
 build/
 coverage/
 

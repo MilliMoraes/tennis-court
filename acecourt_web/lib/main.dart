@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'checkout.dart';
 import 'auditoria.dart';
 import 'notifications.dart';
+import 'whatsapp_simulado.dart';
+import 'testes_demonstracao.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -82,6 +83,18 @@ void notify(BuildContext c, Object message) {
 
 void open(BuildContext c, Widget w) =>
     Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
+
+Future<void> enterDemo(BuildContext context) async {
+  try {
+    final session = Map<String, dynamic>.from(await api('POST', '/auth/demo'));
+    if (!context.mounted) return;
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => Dashboard(session: session)));
+  } catch (e) {
+    if (context.mounted) notify(context, e);
+  }
+}
+
 Widget field(
   TextEditingController c,
   String label, {
@@ -306,13 +319,6 @@ class Home extends StatelessWidget {
               ],
             ),
           );
-          final illustration = ExcludeSemantics(
-            child: SizedBox(
-              height: wide ? 328 : 135,
-              child: const CustomPaint(painter: _CourtIllustration()),
-            ),
-          );
-
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -320,17 +326,39 @@ class Home extends StatelessWidget {
                 borderRadius: BorderRadius.circular(24),
                 child: ColoredBox(
                   color: const Color(0xff172c26),
-                  child: wide
-                      ? Row(
-                          children: [
-                            Expanded(flex: 5, child: introduction),
-                            Expanded(flex: 4, child: illustration),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [introduction, illustration],
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Image.asset(
+                          'assets/images/banner_home.jpg',
+                          fit: BoxFit.cover,
+                          alignment: wide
+                              ? Alignment.centerRight
+                              : Alignment.center,
+                          excludeFromSemantics: true,
                         ),
+                      ),
+                      const Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xf0122720), Color(0x77122720)],
+                            ),
+                          ),
+                        ),
+                      ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: wide ? 328 : 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 620),
+                            child: introduction,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -386,6 +414,8 @@ class Home extends StatelessWidget {
                           icon: Icons.calendar_month_outlined,
                           label: 'Entrar ou criar conta',
                           onPressed: () => open(context, const AccountLogin()),
+                          secondaryLabel: 'Acessar demonstração sem senha',
+                          onSecondaryPressed: () => enterDemo(context),
                         ),
                       ),
                     ],
@@ -400,46 +430,6 @@ class Home extends StatelessWidget {
   );
 }
 
-class _CourtIllustration extends CustomPainter {
-  const _CourtIllustration();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width * .48, size.height * .5);
-    canvas.rotate(-.2);
-    final scale = min(size.width / 360, size.height / 205);
-    canvas.scale(scale);
-    final court = Rect.fromCenter(center: Offset.zero, width: 304, height: 155);
-    const surround = Rect.fromLTWH(-172, -95, 344, 190);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(surround, const Radius.circular(18)),
-      Paint()..color = const Color(0xff24463a),
-    );
-    canvas.drawRect(court, Paint()..color = const Color(0xff386b53));
-    final lines = Paint()
-      ..color = const Color(0xffd4e5d2)
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-    canvas.drawRect(court, lines);
-    for (final y in [-54.0, 54.0]) {
-      canvas.drawLine(Offset(court.left, y), Offset(court.right, y), lines);
-    }
-    canvas.drawRect(const Rect.fromLTRB(-82, -54, 82, 54), lines);
-    canvas.drawLine(const Offset(-82, 0), const Offset(82, 0), lines);
-    canvas.drawLine(const Offset(0, -84), const Offset(0, 84), lines);
-    canvas.drawCircle(
-      const Offset(112, -36),
-      9,
-      Paint()..color = const Color(0xffd7f68e),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_CourtIllustration oldDelegate) => false;
-}
-
 class _HomeAccess extends StatelessWidget {
   const _HomeAccess({
     required this.title,
@@ -447,6 +437,8 @@ class _HomeAccess extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.secondaryLabel,
+    this.onSecondaryPressed,
   });
 
   final String title;
@@ -454,6 +446,8 @@ class _HomeAccess extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondaryPressed;
 
   @override
   Widget build(BuildContext context) => panel(
@@ -476,6 +470,14 @@ class _HomeAccess extends StatelessWidget {
           icon: Icon(icon),
           label: Text(label),
         ),
+        if (secondaryLabel != null && onSecondaryPressed != null) ...[
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: onSecondaryPressed,
+            icon: const Icon(Icons.play_circle_outline),
+            label: Text(secondaryLabel!),
+          ),
+        ],
       ],
     ),
   );
@@ -785,6 +787,9 @@ class _BookingState extends State<Booking> {
                   barrierDismissible: false,
                   builder: (_) => CheckoutScreen(
                     reservaId: txt(r['id']),
+                    valorCentavos: int.tryParse(
+                      txt(widget.q['valorHoraCentavos']),
+                    ),
                     processar: (metodo, aprovar) async {
                       final payment = await api(
                         'POST',
@@ -898,7 +903,7 @@ class _BookingState extends State<Booking> {
                       value: consent,
                       onChanged: (v) => setState(() => consent = v ?? false),
                       title: const Text(
-                        'Aceito receber a confirmação desta reserva por WhatsApp.',
+                        'Aceito receber confirmações e avisos de cancelamento por WhatsApp (simulação acadêmica).',
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1121,7 +1126,7 @@ class _LookupState extends State<Lookup> {
                 ),
                 Text('Status: ${reservationStatus(result!['status'])}'),
                 Text(
-                  'WhatsApp: ${result!['status_envio'] ?? 'não solicitado'}',
+                  'WhatsApp (simulação): ${result!['status_envio'] ?? 'não solicitado'}',
                 ),
                 if (result!['pode_cancelar'] == true) ...[
                   const SizedBox(height: 15),
@@ -1635,6 +1640,38 @@ class _DashboardState extends State<Dashboard> {
                     label: const Text('Relatórios'),
                     onPressed: () =>
                         open(c, RentalReport(token: token, inbox: inbox)),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('WhatsApp simulado'),
+                    onPressed: () {
+                      Navigator.push(
+                        c,
+                        MaterialPageRoute(
+                          builder: (_) => WhatsAppSimuladoScreen(
+                            consultar: () => api(
+                              'GET',
+                              '/proprietario/notificacoes',
+                              token: token,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.science_outlined),
+                    label: const Text('Testes demonstrativos'),
+                    onPressed: () {
+                      Navigator.push(
+                        c,
+                        MaterialPageRoute(
+                          builder: (_) => TestesDemonstracaoScreen(
+                            consultar: (rota) => api('GET', rota, token: token),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.history),
