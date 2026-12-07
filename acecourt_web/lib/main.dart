@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'checkout.dart';
 import 'auditoria.dart';
+import 'notifications.dart';
 import 'whatsapp_simulado.dart';
 import 'testes_demonstracao.dart';
 
@@ -165,11 +166,33 @@ Widget page(Widget child) => SafeArea(
     ),
   ),
 );
-AppBar bar(String title) => AppBar(title: Text(title));
+AppBar bar(String title, {ActivityInbox? inbox}) => AppBar(
+  title: Text(title),
+  actions: [
+    Builder(
+      builder: (context) =>
+          NotificationBell(inbox ?? CustomerActivityScope.of(context).inbox),
+    ),
+  ],
+);
 void main() => runApp(const AceCourt());
 
-class AceCourt extends StatelessWidget {
+class AceCourt extends StatefulWidget {
   const AceCourt({super.key});
+
+  @override
+  State<AceCourt> createState() => _AceCourtState();
+}
+
+class _AceCourtState extends State<AceCourt> {
+  final activity = CustomerActivity();
+
+  @override
+  void dispose() {
+    activity.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -243,6 +266,8 @@ class AceCourt extends StatelessWidget {
       ),
       fontFamily: 'Arial',
     ),
+    builder: (_, child) =>
+        CustomerActivityScope(activity: activity, child: child!),
     home: const Home(),
   );
 }
@@ -358,12 +383,37 @@ class Home extends StatelessWidget {
                       ),
                       SizedBox(
                         width: width,
+                        child: Builder(
+                          builder: (context) {
+                            final activity = CustomerActivityScope.of(context);
+                            final customer = activity.name;
+                            return _HomeAccess(
+                              title: customer == null
+                                  ? 'Área do cliente'
+                                  : 'Olá, $customer',
+                              description: 'Acompanhe as notificações das suas reservas.',
+                              icon: Icons.person_outline,
+                              label: customer == null
+                                  ? 'Entrar como cliente'
+                                  : 'Sair da conta',
+                              onPressed: customer == null
+                                  ? () => open(
+                                      context,
+                                      const AccountLogin(customer: true),
+                                    )
+                                  : activity.signOut,
+                            );
+                          },
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
                         child: _HomeAccess(
                           title: 'Área do proprietário',
                           description: 'Gerencie quadras, horários e reservas.',
                           icon: Icons.calendar_month_outlined,
                           label: 'Entrar ou criar conta',
-                          onPressed: () => open(context, const OwnerLogin()),
+                          onPressed: () => open(context, const AccountLogin()),
                           secondaryLabel: 'Acessar demonstração sem senha',
                           onSecondaryPressed: () => enterDemo(context),
                         ),
@@ -593,6 +643,7 @@ class _BookingState extends State<Booking> {
   @override
   void initState() {
     super.initState();
+    name.text = CustomerActivityScope.read(context).name ?? '';
     load();
     timer = Timer.periodic(
       const Duration(seconds: 2),
@@ -664,6 +715,7 @@ class _BookingState extends State<Booking> {
       notify(context, 'Informe nome completo e telefone.');
       return;
     }
+    final inbox = CustomerActivityScope.read(context).inbox;
     setState(() => sending = true);
     try {
       final r = Map<String, dynamic>.from(
@@ -679,6 +731,7 @@ class _BookingState extends State<Booking> {
         ),
       );
       if (!mounted) return;
+      inbox.add('requested-${r['id']}', 'Reserva nº ${r['id']} solicitada.');
       await load();
       if (!mounted) return;
       await showDialog<void>(
@@ -738,7 +791,7 @@ class _BookingState extends State<Booking> {
                       txt(widget.q['valorHoraCentavos']),
                     ),
                     processar: (metodo, aprovar) async {
-                      return await api(
+                      final payment = await api(
                         'POST',
                         '/pagamentos',
                         data: {
@@ -749,6 +802,13 @@ class _BookingState extends State<Booking> {
                           'simularAprovacao': aprovar,
                         },
                       );
+                      if (mounted && payment['status'] == 'aprovado') {
+                        inbox.add(
+                          'confirmed-${r['id']}',
+                          'Reserva nº ${r['id']} confirmada.',
+                        );
+                      }
+                      return payment;
                     },
                   ),
                 );
@@ -916,6 +976,13 @@ Future<String?> confirmCancellation(
               ),
               const SizedBox(height: 8),
               const Text('O horário será liberado para outra reserva.'),
+              const SizedBox(height: 8),
+              Text(
+                reservation['status'] == 'confirmada'
+                    ? 'Ao confirmar o cancelamento, o valor pago pela reserva não será reembolsado.'
+                    : 'Em caso de cancelamento, eventuais valores pagos pela reserva não serão reembolsados.',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 16),
               TextFormField(
                 maxLength: 500,
@@ -1017,6 +1084,10 @@ class _LookupState extends State<Lookup> {
             result = {...reservation, ...Map<String, dynamic>.from(cancelled)},
       );
       notify(context, 'Reserva cancelada.');
+      CustomerActivityScope.read(context).inbox.add(
+        'cancelled-${reservation['id']}',
+        'Reserva nº ${reservation['id']} cancelada.',
+      );
     } catch (e) {
       if (mounted) notify(context, e);
     } finally {
@@ -1081,13 +1152,14 @@ class _LookupState extends State<Lookup> {
   );
 }
 
-class OwnerLogin extends StatefulWidget {
-  const OwnerLogin({super.key});
+class AccountLogin extends StatefulWidget {
+  const AccountLogin({super.key, this.customer = false});
+  final bool customer;
   @override
-  State<OwnerLogin> createState() => _OwnerLoginState();
+  State<AccountLogin> createState() => _AccountLoginState();
 }
 
-class _OwnerLoginState extends State<OwnerLogin> {
+class _AccountLoginState extends State<AccountLogin> {
   bool signup = false, busy = false;
   final name = TextEditingController(),
       email = TextEditingController(),
@@ -1106,12 +1178,18 @@ class _OwnerLoginState extends State<OwnerLogin> {
       final r = Map<String, dynamic>.from(
         await api(
           'POST',
-          signup ? '/auth/cadastro' : '/auth/login',
+          '/${widget.customer ? 'cliente' : 'auth'}/${signup ? 'cadastro' : 'login'}',
           data: {'nome': name.text, 'email': email.text, 'senha': pw.text},
         ),
       );
       if (mounted) {
         pw.clear();
+        if (widget.customer) {
+          CustomerActivityScope.read(context)
+              .signIn(txt(r['id']), txt(r['nome']));
+          Navigator.pop(context);
+          return;
+        }
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => Dashboard(session: r)),
@@ -1126,7 +1204,7 @@ class _OwnerLoginState extends State<OwnerLogin> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: bar('Área do proprietário'),
+    appBar: bar(widget.customer ? 'Área do cliente' : 'Área do proprietário'),
     body: SafeArea(
       child: Center(
         child: SingleChildScrollView(
@@ -1168,7 +1246,9 @@ class _OwnerLoginState extends State<OwnerLogin> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            signup
+                            widget.customer
+                                ? 'Acompanhe as notificações das suas reservas.'
+                                : signup
                                 ? 'Cadastre-se para gerenciar suas quadras.'
                                 : 'Entre para administrar suas quadras.',
                             style: const TextStyle(color: ink, fontSize: 16),
@@ -1182,7 +1262,12 @@ class _OwnerLoginState extends State<OwnerLogin> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (signup)
-                            field(name, 'Nome completo ou estabelecimento'),
+                            field(
+                              name,
+                              widget.customer
+                                  ? 'Nome completo'
+                                  : 'Nome completo ou estabelecimento',
+                            ),
                           field(
                             email,
                             'E-mail',
@@ -1230,6 +1315,7 @@ class Dashboard extends StatefulWidget {
 }
 
 class _DashboardState extends State<Dashboard> {
+  final inbox = ActivityInbox();
   String get token => txt(widget.session['token']);
   List<Json> courts = [], reservations = [], agenda = [];
   String? courtId;
@@ -1237,6 +1323,7 @@ class _DashboardState extends State<Dashboard> {
   int tab = 0, seq = 0;
   int? hour = 8;
   bool busy = false, polling = false, cancelling = false;
+  bool loadingRegistrations = false;
   String? error;
   Timer? timer;
   Set<String>? knownConfirmed;
@@ -1244,14 +1331,40 @@ class _DashboardState extends State<Dashboard> {
   @override
   void initState() {
     super.initState();
+    inbox.add('welcome', 'Boas-vindas!');
     refresh();
-    timer = Timer.periodic(const Duration(seconds: 2), (_) => poll());
+    unawaited(loadRegistrationNotifications());
+    timer = Timer.periodic(const Duration(seconds: 2), (_) {
+      unawaited(poll());
+      unawaited(loadRegistrationNotifications());
+    });
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    inbox.dispose();
     super.dispose();
+  }
+
+  Future<void> loadRegistrationNotifications() async {
+    if (loadingRegistrations) return;
+    loadingRegistrations = true;
+    try {
+      final registrations = await api(
+        'GET',
+        '/proprietario/notificacoes/cadastros',
+        token: token,
+      ) as List;
+      if (!mounted) return;
+      for (final id in registrations.reversed) {
+        inbox.add('customer-$id', 'Novo cliente cadastrado.');
+      }
+    } catch (_) {
+      // A próxima consulta tenta novamente sem interromper a agenda.
+    } finally {
+      loadingRegistrations = false;
+    }
   }
 
   Future<void> poll() async {
@@ -1274,6 +1387,18 @@ class _DashboardState extends State<Dashboard> {
         knownConfirmed = now;
         notices += n;
       });
+      final recentBookings = list
+          .where(
+            (r) => r['status'] == 'pendente' || r['status'] == 'confirmada',
+          )
+          .take(50)
+          .toList();
+      for (final booking in recentBookings.reversed) {
+        inbox.add(
+          'booked-${booking['id']}',
+          'Reserva realizada na sua quadra ${booking['quadra']} por ${booking['nome_cliente']}.',
+        );
+      }
       if (n > 0) notify(context, 'Nova reserva confirmada!');
       if (tab == 1) await loadAgenda();
     } catch (e) {
@@ -1399,6 +1524,7 @@ class _DashboardState extends State<Dashboard> {
         ];
       });
       notify(context, 'Reserva cancelada.');
+      inbox.add('cancelled-$id', 'Reserva nº $id cancelada.');
       if (tab == 1) await loadAgenda();
     } catch (e) {
       if (mounted) notify(context, e);
@@ -1501,7 +1627,8 @@ class _DashboardState extends State<Dashboard> {
       menuItem(
         label: 'Relatórios',
         icon: Icons.receipt_long_outlined,
-        onPressed: () => open(context, RentalReport(token: token)),
+        onPressed: () =>
+            open(context, RentalReport(token: token, inbox: inbox)),
       ),
       menuItem(
         label: 'Auditoria',
@@ -1737,6 +1864,7 @@ class _DashboardState extends State<Dashboard> {
       appBar: AppBar(
         title: const Text('Painel do proprietário'),
         actions: [
+          NotificationBell(inbox),
           toolsMenu(compact: compact),
           if (compact)
             IconButton(
@@ -1838,7 +1966,8 @@ class _DashboardState extends State<Dashboard> {
 }
 
 class RentalReport extends StatefulWidget {
-  const RentalReport({super.key, required this.token});
+  const RentalReport({super.key, required this.token, required this.inbox});
+  final ActivityInbox inbox;
 
   final String token;
 
@@ -1911,7 +2040,7 @@ class _RentalReportState extends State<RentalReport> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: bar('Relatórios'),
+    appBar: bar('Relatórios', inbox: widget.inbox),
     body: page(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

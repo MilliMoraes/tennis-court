@@ -1,11 +1,31 @@
+# Dart e Flutter
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
+.pub/
+.pub-cache/
 .packages
 build/
 coverage/
 
+# Editor e sistema operacional
+.idea/
+.vscode/
+*.iml
 .DS_Store
+Thumbs.db
 *.log
 
+# Configuração e credenciais locais
 .env*
+.pgpass
+pgpass.conf
+*.dpapi
+
+# Dados e backups locais do PostgreSQL
+/postgres-local/
+/banco/data/
+/banco/dumps/
+*.dump
+*.backup
+*.sql.gz
